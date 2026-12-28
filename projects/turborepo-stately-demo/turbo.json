@@ -1,0 +1,20 @@
+{
+  "pipeline": {
+    "lint": {
+      "dependsOn": [],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["lint", "^build"],
+      "outputs": []
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**"]
+    },
+    "test:cypress": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    }
+  }
+}

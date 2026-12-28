@@ -1,0 +1,49 @@
+import {
+  EventObject,
+} from 'xstate';
+import {
+  StateWithMatches,
+  InterpreterWithMatches,
+  RegisteredMachinesMap,
+  RegisteredMachine,
+} from '@xstate/compiled';
+
+declare module '@xstate/compiled/react' {
+  export function useMachine<
+    TContext,
+    TSchema,
+    TEvent extends EventObject,
+    Id extends keyof RegisteredMachinesMap<TContext, TEvent>
+  >(
+    machine: Extract<RegisteredMachine<TContext, TEvent>, { id: Id }>,
+    options: Extract<
+      RegisteredMachine<TContext, TEvent>,
+      { id: Id }
+    >['_options'],
+  ): [
+    StateWithMatches<
+      TContext,
+      TEvent,
+      Id
+    >,
+    InterpreterWithMatches<TContext, TSchema, TEvent, Id>['send'],
+    InterpreterWithMatches<TContext, TSchema, TEvent, Id>,
+  ];
+
+  export function useService<
+    TContext,
+    TSchema,
+    TEvent extends EventObject,
+    Id extends keyof RegisteredMachinesMap<TContext, TEvent>
+  >(
+    service: InterpreterWithMatches<TContext, TSchema, TEvent, Id>
+  ): [
+    StateWithMatches<
+      TContext,
+      TEvent,
+      Id
+    >,
+    InterpreterWithMatches<TContext, TSchema, TEvent, Id>['send'],
+    InterpreterWithMatches<TContext, TSchema, TEvent, Id>,
+  ];
+}

@@ -1,0 +1,11 @@
+{
+  "id": "f70734aa596a97355cc30a01bceb2539",
+  "description": "",
+  "updated_at": "2021-07-25T17:05:30Z",
+  "created_at": "2020-08-05T16:04:31Z",
+  "html_url": "https://gist.github.com/mattpocock/f70734aa596a97355cc30a01bceb2539",
+  "files": [
+    "fetchMachine.machine.ts",
+    "fetchMachine.machine.typed.ts"
+  ]
+}

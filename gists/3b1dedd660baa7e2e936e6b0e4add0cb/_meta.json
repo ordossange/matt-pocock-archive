@@ -1,0 +1,10 @@
+{
+  "id": "3b1dedd660baa7e2e936e6b0e4add0cb",
+  "description": "withLogic.jsx - a HOC that allows you to watch props and take actions outside of the component render area. Ideal for adding some hook logic in to classes.",
+  "updated_at": "2019-05-28T18:54:58Z",
+  "created_at": "2019-05-28T18:54:57Z",
+  "html_url": "https://gist.github.com/mattpocock/3b1dedd660baa7e2e936e6b0e4add0cb",
+  "files": [
+    "withLogic.jsx"
+  ]
+}

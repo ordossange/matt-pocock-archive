@@ -1,0 +1,11 @@
+{
+  "id": "6d2305959760139aae104ede9495401e",
+  "description": "API for splitting based on env variables",
+  "updated_at": "2019-05-28T17:02:02Z",
+  "created_at": "2019-05-28T17:02:02Z",
+  "html_url": "https://gist.github.com/mattpocock/6d2305959760139aae104ede9495401e",
+  "files": [
+    "notes.md",
+    "readme.jsx"
+  ]
+}

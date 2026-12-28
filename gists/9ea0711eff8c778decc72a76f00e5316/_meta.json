@@ -1,0 +1,10 @@
+{
+  "id": "9ea0711eff8c778decc72a76f00e5316",
+  "description": "Mailchimp Signup",
+  "updated_at": "2020-06-15T13:20:55Z",
+  "created_at": "2020-06-15T13:20:54Z",
+  "html_url": "https://gist.github.com/mattpocock/9ea0711eff8c778decc72a76f00e5316",
+  "files": [
+    "handleSubmit.js"
+  ]
+}

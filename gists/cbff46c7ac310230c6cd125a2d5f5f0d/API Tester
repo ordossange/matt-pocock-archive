@@ -1,0 +1,126 @@
+import React, { useState } from 'react'
+import {
+  Grid,
+  TextField,
+  Typography,
+  Button,
+  CircularProgress,
+} from '@material-ui/core'
+import Kitsu from 'kitsu'
+
+// Base API Url
+export const apiUrl = 'https://api-amc.staging.rawnet.one'
+
+// Client Token
+export const token = 'amc-app'
+
+// Default API Headers
+export const headers = {
+  'x-app-api-key': token,
+}
+
+const api = new Kitsu({
+  baseURL: apiUrl,
+  camelCaseTypes: false,
+  headers,
+})
+
+const App = () => {
+  const [result, setResult] = useState()
+  const [resource, setResource] = useState('')
+  const [method, setMethod] = useState('')
+  const [params, setParams] = useState('{}')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async () => {
+    try {
+      setLoading(true)
+      const apiResult = await api[method](resource, JSON.parse(params))
+      setLoading(false)
+      setResult(apiResult)
+    } catch (e) {
+      console.error(e)
+      setLoading(false)
+      setError(e.toString())
+    }
+  }
+
+  return (
+    <Grid container spacing={4} style={{ margin: '4rem' }}>
+      <Grid item xs={12}>
+        <Typography>API Tester</Typography>
+      </Grid>
+      <Grid item xs={6}>
+        <Typography paragraph>Params</Typography>
+        <Grid container spacing={2}>
+          <Grid item xs={12}>
+            <TextField
+              label="Resource"
+              name="resource"
+              fullWidth
+              value={resource}
+              onChange={(e) => setResource(e.target.value)}
+            />
+          </Grid>
+          <Grid item xs={12}>
+            <TextField
+              label="Method"
+              name="method"
+              fullWidth
+              value={method}
+              onChange={(e) => setMethod(e.target.value)}
+            />
+          </Grid>
+          <Grid item xs={12}>
+            <TextField
+              label="Params"
+              multiline
+              name="params"
+              variant="filled"
+              rows={12}
+              fullWidth
+              style={{ fontFamily: 'mono' }}
+              value={params}
+              onChange={(e) => setParams(e.target.value)}
+            />
+          </Grid>
+          {error && (
+            <Grid item xs={12}>
+              <Typography>{error}</Typography>
+            </Grid>
+          )}
+          <Grid item xs={12}>
+            <Button
+              variant="outlined"
+              color="primary"
+              size="large"
+              disabled={!(params && method && resource)}
+              onClick={handleSubmit}
+            >
+              Submit
+            </Button>
+          </Grid>
+        </Grid>
+      </Grid>
+      <Grid item xs={6}>
+        <Grid container spacing={2}>
+          <Grid item xs={12}>
+            <Typography paragraph>Result</Typography>
+          </Grid>
+          <Grid item xs={12}>
+            <pre style={{ width: '100%' }}>
+              {loading ? (
+                <CircularProgress />
+              ) : Boolean(result) ? (
+                JSON.stringify(result, null, 2)
+              ) : null}
+            </pre>
+          </Grid>
+        </Grid>
+      </Grid>
+    </Grid>
+  )
+}
+
+export default App

@@ -1,0 +1,11 @@
+{
+  "id": "5b3d76ea21f5f698aefded47a9cea3b1",
+  "description": "agent-proxy — a zero-dep proxy that shows the bloat in Claude Code's requests (ranked tool table + full readable Markdown of every request)",
+  "updated_at": "2026-12-25T01:28:01Z",
+  "created_at": "2026-07-07T11:51:08Z",
+  "html_url": "https://gist.github.com/mattpocock/5b3d76ea21f5f698aefded47a9cea3b1",
+  "files": [
+    "README.md",
+    "proxy.mjs"
+  ]
+}

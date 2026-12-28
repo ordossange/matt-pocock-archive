@@ -1,0 +1,22 @@
+{
+  "name": "xstate-codegen-rfc",
+  "version": "0.0.4",
+  "private": true,
+  "repository": "https://github.com/mattpocock/xstate-codegen",
+  "prettier": {
+    "arrowParens": "always",
+    "trailingComma": "all",
+    "singleQuote": true,
+    "printWidth": 80,
+    "tabWidth": 2
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "x": "yarn workspace xstate-codegen"
+  },
+  "devDependencies": {
+    "ts-node":"9.0.0"
+  }
+}

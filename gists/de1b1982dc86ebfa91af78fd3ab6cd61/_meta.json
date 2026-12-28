@@ -1,0 +1,13 @@
+{
+  "id": "de1b1982dc86ebfa91af78fd3ab6cd61",
+  "description": "withFluxStore",
+  "updated_at": "2019-05-28T15:42:13Z",
+  "created_at": "2019-05-28T15:38:49Z",
+  "html_url": "https://gist.github.com/mattpocock/de1b1982dc86ebfa91af78fd3ab6cd61",
+  "files": [
+    "Home.jsx",
+    "compose.js",
+    "withFluxStore.jsx",
+    "withPageHelper.jsx"
+  ]
+}
