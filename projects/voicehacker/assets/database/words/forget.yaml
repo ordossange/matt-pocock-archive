@@ -1,0 +1,21 @@
+word: forget
+translation:
+  - F
+  - ER
+  - G
+  - EH
+  - T
+availableAccents:
+  - general-american
+  - irish
+recordings:
+  - accent: general-american
+    src: general-american/forget.webm
+  - accent: irish
+    src: irish/forget.webm
+relatedWords:
+  - treasure
+  - after
+  - against
+  - again
+  - measure

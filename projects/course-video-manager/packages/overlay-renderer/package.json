@@ -1,0 +1,54 @@
+{
+  "name": "@cvm/overlay-renderer",
+  "version": "1.0.0",
+  "description": "Standalone Remotion renderer for CVM overlays — the Shorts overlay (captions, Chat Cards, Calls to Action) and AI Hero Definition Cards. Renders a transparent overlay at any resolution locally via @remotion/renderer (Chromium). No AWS/Lambda.",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "bin": {
+    "render-overlay": "./bin.mjs",
+    "card-server": "./card-server.mjs"
+  },
+  "exports": {
+    ".": "./src/render.ts",
+    "./preview": "./src/preview.tsx",
+    "./props": "./src/props.ts",
+    "./definition-card-tokens": "./src/definition-card-tokens.ts",
+    "./chat-highlight-card": "./src/chat-highlight-card.ts",
+    "./card-server-protocol": "./src/card-server-protocol.ts"
+  },
+  "scripts": {
+    "studio": "remotion studio remotion/index.ts",
+    "studio:card": "remotion studio remotion/card-server-index.ts",
+    "render": "node bin.mjs",
+    "card-server": "node card-server.mjs",
+    "browser:ensure": "remotion browser ensure && node card-server.mjs --prepare",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cvm/lucide-icons": "workspace:*",
+    "@fontsource-variable/dm-sans": "5.3.0",
+    "@fontsource/noto-color-emoji": "5.3.2",
+    "@remotion/bundler": "4.0.347",
+    "@remotion/cli": "4.0.347",
+    "@remotion/google-fonts": "4.0.347",
+    "@remotion/renderer": "4.0.347",
+    "@remotion/tailwind-v4": "4.0.347",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "remotion": "4.0.347",
+    "tailwindcss": "4.1.1",
+    "zod": "^3.25.46"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "19.1.8",
+    "tsx": "^4.19.2",
+    "typescript": "5.8.2",
+    "vitest": "^3.0.0"
+  },
+  "sideEffects": [
+    "*.css"
+  ]
+}

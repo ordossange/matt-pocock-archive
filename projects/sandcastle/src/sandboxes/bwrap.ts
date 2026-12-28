@@ -1,0 +1,138 @@
+/**
+ * Bubblewrap sandbox provider — a native sandbox provider for Linux and WSL2.
+ *
+ * Usage:
+ *   import { bwrap } from "@ai-hero/sandcastle/sandboxes/bwrap";
+ *   await run({ agent: claudeCode("opus"), sandbox: bwrap() });
+ *
+ * Each `exec` runs in a fresh Bubblewrap sandbox: the host's system dirs
+ * read-only, the worktree and git dirs at their host paths, a private home at
+ * `/home/agent` and a private `/tmp`, its own PID namespace, the host network,
+ * and only the env vars Sandcastle passes in. No image, no daemon.
+ */
+
+import type { FileSystem } from "@effect/platform";
+import { NodeFileSystem } from "@effect/platform-node";
+import { Effect } from "effect";
+import {
+  SANDBOX_HOME,
+  assertBwrapUsable,
+  sandboxCopies,
+  bwrapMounts,
+  makePrivateDirs,
+  removePrivateDirs,
+  sandboxArgs,
+  watchedCommand,
+} from "../bwrapSandbox.js";
+import type {
+  IdentityMount,
+  MountConfig,
+  PrivateDirs,
+  SandboxProcess,
+} from "../bwrapSandbox.js";
+import { createBindMountSandboxProvider } from "../SandboxProvider.js";
+import type {
+  BindMountCreateOptions,
+  BindMountSandboxHandle,
+  BindMountSandboxProvider,
+} from "../SandboxProvider.js";
+import { killAndWait, runInBwrap } from "./bwrapExec.js";
+import { MAX_TAIL_CHARS } from "../boundedTail.js";
+import { markNativeSandboxProvider } from "../nativeSandboxProvider.js";
+import { registerBwrapShutdown } from "../nativeSandboxShutdown.js";
+
+/**
+ * The options of `bwrap()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-bwrap#bwrapoptions}
+ */
+export interface BwrapOptions {
+  /** Environment variables for the sandbox, merged at launch with the agent provider's env. */
+  readonly env?: Record<string, string>;
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
+  readonly maxOutputTailChars?: number;
+  /** Extra host paths to make visible in the sandbox, each at its own host path. */
+  readonly mounts?: readonly MountConfig[];
+}
+
+/** Runs a file-system Effect on the host's file system. */
+const runOnHost = async <A, E>(
+  effect: Effect.Effect<A, E, FileSystem.FileSystem>,
+): Promise<A> =>
+  effect.pipe(Effect.provide(NodeFileSystem.layer), Effect.runPromise);
+
+/** Creates the sandbox's private dirs and the bwrap arguments every exec shares. */
+const prepare = async (
+  options: BindMountCreateOptions,
+  userMounts: readonly IdentityMount[],
+): Promise<{ dirs: PrivateDirs; baseArgs: string[] }> =>
+  Effect.gen(function* () {
+    const dirs = yield* makePrivateDirs;
+    const baseArgs = yield* sandboxArgs(options, dirs, userMounts);
+    return { dirs, baseArgs };
+  }).pipe(runOnHost);
+
+const createHandle = async (
+  options: BindMountCreateOptions,
+  config: { maxTailChars: number; userMounts: readonly IdentityMount[] },
+): Promise<BindMountSandboxHandle> => {
+  const { maxTailChars, userMounts } = config;
+  const { dirs, baseArgs } = await prepare(options, userMounts);
+  const live = new Set<SandboxProcess>();
+  const unregisterShutdown = registerBwrapShutdown(live, dirs.root);
+  let closed = false;
+
+  const exec: BindMountSandboxHandle["exec"] = async (command, opts) => {
+    if (opts?.sudo === true) {
+      throw new Error(
+        "bwrap() has no root: exec with sudo: true isn't supported in a native sandbox. " +
+          "Use docker() for setup that needs root.",
+      );
+    }
+    if (closed) {
+      throw new Error("bwrap() sandbox is closed");
+    }
+    const cwd = opts?.cwd ?? options.worktreePath;
+    const args = [...baseArgs, "--chdir", cwd, ...watchedCommand(command)];
+    return runInBwrap(args, opts, { live, maxTailChars });
+  };
+  // Copies run inside the sandbox, so they reach only what it can.
+  const copies = sandboxCopies(exec, (p) => p, runOnHost);
+
+  return {
+    worktreePath: options.worktreePath,
+    exec,
+    ...copies,
+    close: async () => {
+      closed = true;
+      const gone = await killAndWait(live);
+      unregisterShutdown();
+      // Never delete dirs a process could still write: leave them instead.
+      if (gone) {
+        await removePrivateDirs(dirs).pipe(runOnHost);
+      }
+    },
+  };
+};
+
+/**
+ * Returns a native sandbox provider that runs each `exec` under Bubblewrap, on Linux and WSL2.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-bwrap#bwrap}
+ */
+export const bwrap = (options?: BwrapOptions): BindMountSandboxProvider => {
+  // Reject a sandboxPath/hostPath mismatch before the preflight, so the
+  // config error surfaces on every OS.
+  const userMounts = bwrapMounts(options?.mounts ?? []);
+  assertBwrapUsable();
+  const maxTailChars = options?.maxOutputTailChars ?? MAX_TAIL_CHARS;
+  return markNativeSandboxProvider(
+    createBindMountSandboxProvider({
+      name: "bwrap",
+      env: options?.env ?? {},
+      sandboxHomedir: SANDBOX_HOME,
+      create: async (createOptions) =>
+        createHandle(createOptions, { maxTailChars, userMounts }),
+    }),
+  );
+};

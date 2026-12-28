@@ -1,0 +1,670 @@
+import { DrizzleService, type Database } from "./drizzle-service.server.js";
+import {
+  clips,
+  clipWebLinks,
+  commits,
+  jobs,
+  lessons,
+  sections,
+  videos,
+} from "../db/schema.js";
+import { NotFoundError, UnknownDBServiceError } from "./db-service-errors.js";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { Effect } from "effect";
+import { generateNKeysBetween } from "fractional-indexing";
+import type { TranscriptionStatus } from "../features/videos/transcription-status.js";
+import {
+  requireDraftForClip,
+  requireDraftForClips,
+  requireDraftForClipWebLink,
+  requireDraftForVideo,
+} from "./draft-guard.server.js";
+import { transactionalizeWrites } from "./with-db-transaction.server.js";
+import { clipRecordingSessionRelation } from "./clip-recording-session-relation.js";
+import { clipLayersRelation } from "./clip-layers-relation.js";
+import { orderKeyBeforeItem } from "../lib/sort-by-order.js";
+import { timelineKeys } from "../lib/timeline.js";
+import { readTimeline } from "./db-timeline.server.js";
+import { createSetClipZoom } from "./db-clip-zoom.server.js";
+import { createChapterOperationsUnwrapped } from "./db-chapter-operations.server.js";
+import {
+  createTranscriptWordOperationsUnwrapped,
+  writeTranscriptWords,
+  type TranscriptWordInput,
+} from "./db-transcript-word-operations.server.js";
+import { createClipRetimeOperationsUnwrapped } from "./db-clip-retime.server.js";
+import { createClipMoveOperationsUnwrapped } from "./db-clip-move.server.js";
+import { createClipLayerOperationsUnwrapped } from "./db-clip-layers.server.js";
+import { createClipSplitOperationsUnwrapped } from "./db-clip-split.server.js";
+import { toDate } from "../features/time/clock.js";
+import { recordEdit, recordEdits } from "./edit-log.server.js";
+
+const makeDbCall = <T>(fn: () => Promise<T>) => {
+  return Effect.tryPromise({
+    try: fn,
+    catch: (e) => new UnknownDBServiceError({ cause: e }),
+  });
+};
+
+/**
+ * Whether a live (`queued` or `running`) Job of `jobKind` names the Clip in
+ * its `params.clipIds`: that Job will settle it, so it is not stuck.
+ */
+const heldByLiveJob = (jobKind: string) =>
+  sql`exists (select 1 from ${jobs} where ${jobs.kind} = ${jobKind} and ${jobs.status} in ('queued', 'running') and ${jobs.params} -> 'clipIds' @> jsonb_build_array(${clips.id}))`;
+
+const createClipOperationsUnwrapped = (db: Database) => {
+  const getClipById = Effect.fn("getClipById")(function* (clipId: string) {
+    const clip = yield* makeDbCall(() =>
+      db.query.clips.findFirst({
+        where: eq(clips.id, clipId),
+      })
+    );
+
+    if (!clip) {
+      return yield* new NotFoundError({
+        type: "getClipById",
+        params: { clipId },
+      });
+    }
+
+    return clip;
+  });
+
+  /** getClipsByIds, each with its Recording Session (null for OBS). */
+  const getClipsWithRecordingSessionByIds = Effect.fn(
+    "getClipsWithRecordingSessionByIds"
+  )(function* (clipIds: readonly string[]) {
+    return yield* makeDbCall(() =>
+      db.query.clips.findMany({
+        where: inArray(clips.id, clipIds),
+        with: {
+          recordingSession: clipRecordingSessionRelation,
+          layers: clipLayersRelation,
+        },
+      })
+    );
+  });
+
+  /**
+   * A Clip with its Recording Session (null for an OBS Clip) and its Video's
+   * format, which its Scene Layer is drawn in: everything the Clip Source
+   * module needs to show its picture.
+   */
+  const getClipWithRecordingSession = Effect.fn("getClipWithRecordingSession")(
+    function* (clipId: string) {
+      const clip = yield* makeDbCall(() =>
+        db.query.clips.findFirst({
+          where: eq(clips.id, clipId),
+          with: {
+            recordingSession: clipRecordingSessionRelation,
+            layers: clipLayersRelation,
+            video: { columns: { format: true } },
+          },
+        })
+      );
+      if (!clip) {
+        return yield* new NotFoundError({
+          type: "getClipWithRecordingSession",
+          params: { clipId },
+        });
+      }
+      return clip;
+    }
+  );
+
+  const getClipsByIds = Effect.fn("getClipsByIds")(function* (
+    clipIds: readonly string[]
+  ) {
+    const foundClips = yield* makeDbCall(() =>
+      db.query.clips.findMany({
+        where: inArray(clips.id, clipIds),
+      })
+    );
+
+    return foundClips;
+  });
+
+  const updateClip = Effect.fn("updateClip")(function* (
+    clipId: string,
+    updatedClip: {
+      text?: string;
+      scene?: string;
+      profile?: string;
+      transcribedAt?: Date;
+      transcriptionStatus?: TranscriptionStatus;
+      pauseType?: string;
+      sourceStartTime?: number;
+      sourceEndTime?: number;
+    }
+  ) {
+    yield* requireDraftForClip(db, clipId);
+    const [clip] = yield* makeDbCall(() =>
+      db.update(clips).set(updatedClip).where(eq(clips.id, clipId)).returning()
+    );
+
+    yield* recordEdit(db, { kind: "clip", id: clipId, action: "update" });
+    return clip!;
+  });
+
+  /**
+   * Move Clips to a Transcription status without touching their text: the
+   * `transcribing` and `failed` transitions. A Transcription that lands goes
+   * through `updateClip` instead, so its text and `done` are one write.
+   */
+  const setTranscriptionStatus = Effect.fn("setTranscriptionStatus")(function* (
+    clipIds: readonly string[],
+    status: TranscriptionStatus
+  ) {
+    if (clipIds.length === 0) return;
+    yield* requireDraftForClips(db, clipIds);
+    yield* makeDbCall(() =>
+      db
+        .update(clips)
+        .set({ transcriptionStatus: status })
+        .where(inArray(clips.id, [...clipIds]))
+    );
+    yield* recordEdits(db, "clip", clipIds, "update");
+  });
+
+  /**
+   * The Videos that hold a stuck Clip: one in `transcribing` that no live
+   * Job of `jobKind` holds, so nothing will ever settle it. Only Videos a
+   * write may touch (the Draft's, or standalone): a Commit is never written
+   * to, stuck Clip or not.
+   */
+  const listVideosWithStuckTranscriptions = Effect.fn(
+    "listVideosWithStuckTranscriptions"
+  )(function* (jobKind: string) {
+    const rows = yield* makeDbCall(() =>
+      db
+        .selectDistinct({ videoId: clips.videoId })
+        .from(clips)
+        .innerJoin(videos, eq(videos.id, clips.videoId))
+        .leftJoin(lessons, eq(lessons.id, videos.lessonId))
+        .leftJoin(sections, eq(sections.id, lessons.sectionId))
+        .leftJoin(commits, eq(commits.id, sections.commitId))
+        .where(
+          and(
+            eq(clips.transcriptionStatus, "transcribing"),
+            or(isNull(commits.id), eq(commits.commitState, "draft")),
+            sql`not ${heldByLiveJob(jobKind)}`
+          )
+        )
+    );
+    return rows.map((row) => row.videoId);
+  });
+
+  /**
+   * Mark one Video's stuck Clips (see `listVideosWithStuckTranscriptions`)
+   * `failed`, so the author can re-transcribe them by hand. The check and
+   * the write are one statement, so a Clip a Job takes on meanwhile is left
+   * alone. Returns the ids it failed.
+   */
+  const failStuckTranscriptions = Effect.fn("failStuckTranscriptions")(
+    function* (videoId: string, jobKind: string) {
+      yield* requireDraftForVideo(db, videoId);
+      const rows = yield* makeDbCall(() =>
+        db
+          .update(clips)
+          .set({ transcriptionStatus: "failed" })
+          .where(
+            and(
+              eq(clips.videoId, videoId),
+              eq(clips.transcriptionStatus, "transcribing"),
+              sql`not ${heldByLiveJob(jobKind)}`
+            )
+          )
+          .returning({ id: clips.id })
+      );
+      yield* recordEdits(
+        db,
+        "clip",
+        rows.map((row) => row.id),
+        "update"
+      );
+      return rows.map((row) => row.id);
+    }
+  );
+
+  const setClipZoom = createSetClipZoom(db, { getClipById });
+
+  const archiveClip = Effect.fn("archiveClip")(function* (clipId: string) {
+    yield* requireDraftForClip(db, clipId);
+    const clipExists = yield* makeDbCall(() =>
+      db.query.clips.findFirst({
+        where: eq(clips.id, clipId),
+      })
+    );
+
+    if (!clipExists) {
+      return yield* new NotFoundError({
+        type: "archiveClip",
+        params: { clipId },
+      });
+    }
+
+    const clip = yield* makeDbCall(() =>
+      db.update(clips).set({ archived: true }).where(eq(clips.id, clipId))
+    );
+
+    yield* recordEdit(db, { kind: "clip", id: clipId, action: "archive" });
+    return clip;
+  });
+
+  /**
+   * Undo `archiveClip`. Unlike most other archived nouns, a Clip's archive is
+   * meant as a REVIEW SURFACE, not a one-way trapdoor — this exists so a
+   * wrongly-deleted clip found via `clip list --archived`/`clip get --archived`
+   * can actually be brought back. Idempotent: restoring an already-active clip
+   * is a harmless no-op, since the only thing this ever needed to guarantee is
+   * "the row exists and archived is false" — the CLI still gates it behind a
+   * not-found for a clip id that doesn't exist at all.
+   */
+  const restoreClip = Effect.fn("restoreClip")(function* (clipId: string) {
+    yield* requireDraftForClip(db, clipId);
+    const clipExists = yield* makeDbCall(() =>
+      db.query.clips.findFirst({
+        where: eq(clips.id, clipId),
+      })
+    );
+
+    if (!clipExists) {
+      return yield* new NotFoundError({
+        type: "restoreClip",
+        params: { clipId },
+      });
+    }
+
+    const clip = yield* makeDbCall(() =>
+      db.update(clips).set({ archived: false }).where(eq(clips.id, clipId))
+    );
+
+    yield* recordEdit(db, { kind: "clip", id: clipId, action: "restore" });
+    return clip;
+  });
+
+  const reorderClip = Effect.fn("reorderClip")(function* (
+    clipId: string,
+    direction: "up" | "down"
+  ) {
+    yield* requireDraftForClip(db, clipId);
+    // First, get the clip to know what video we're working with
+    const clip = yield* makeDbCall(() =>
+      db.query.clips.findFirst({
+        where: eq(clips.id, clipId),
+      })
+    );
+
+    if (!clip) {
+      return yield* new NotFoundError({
+        type: "reorderClip",
+        params: { clipId },
+      });
+    }
+
+    const allItems = timelineKeys(yield* readTimeline(db, clip.videoId));
+
+    const itemIndex = allItems.findIndex(
+      (item) => item.type === "clip" && item.id === clipId
+    );
+    const targetIndex = direction === "up" ? itemIndex - 1 : itemIndex + 1;
+
+    // Check boundaries
+    if (targetIndex < 0 || targetIndex >= allItems.length) {
+      return { success: false, reason: "boundary" };
+    }
+
+    // Calculate new order based on neighbors in the combined list
+    let newOrder: string;
+    if (direction === "up") {
+      const prevItem = allItems[targetIndex - 1];
+      const nextItem = allItems[targetIndex];
+      const prevOrder = prevItem?.order ?? null;
+      const nextOrder = nextItem!.order;
+      const [order] = generateNKeysBetween(prevOrder, nextOrder, 1);
+      newOrder = order!;
+    } else {
+      const prevItem = allItems[targetIndex];
+      const nextItem = allItems[targetIndex + 1];
+      const prevOrder = prevItem!.order;
+      const nextOrder = nextItem?.order ?? null;
+      const [order] = generateNKeysBetween(prevOrder, nextOrder, 1);
+      newOrder = order!;
+    }
+
+    yield* makeDbCall(() =>
+      db.update(clips).set({ order: newOrder }).where(eq(clips.id, clipId))
+    );
+
+    yield* recordEdit(db, { kind: "clip", id: clipId, action: "move" });
+    return { success: true };
+  });
+
+  /**
+   * Each item of a Video's Timeline (`readTimeline`) as its kind, id and
+   * order: what `cvm clip`/`chapter` `add`/`move` position against.
+   */
+  const listTimelineOrder = Effect.fn("listTimelineOrder")(function* (
+    videoId: string
+  ) {
+    return timelineKeys(yield* readTimeline(db, videoId));
+  });
+
+  /**
+   * Create ONE Clip on a Video's timeline, positioned against the shared
+   * clip/chapter order space exactly like `moveClipToPosition`: anchored
+   * immediately before `beforeItemId` (a Clip OR Chapter id), or appended to the
+   * end when it is `null`.
+   *
+   * Unlike `appendClips` (the OBS-capture / create-from-selection bulk path,
+   * which always writes empty `text`), this carries the `text` AND the
+   * Transcript Words the caller has already sliced from the cached Footage
+   * transcript — the manual `cvm clip add` path. Both are written in one
+   * transaction, so a Clip never exists with text but no word timing. It goes
+   * through the SAME draft-version write-closure guard as every other clip
+   * write (a non-Draft owning version is refused).
+   */
+  const createClip = Effect.fn("createClip")(function* (opts: {
+    videoId: string;
+    videoFilename: string;
+    sourceStartTime: number;
+    sourceEndTime: number;
+    text: string;
+    /** Clip-relative word timing for `text`; `[]` when the slice had none. */
+    transcriptWords: ReadonlyArray<TranscriptWordInput>;
+    beforeItemId: string | null;
+  }) {
+    yield* requireDraftForVideo(db, opts.videoId);
+
+    const items = yield* listTimelineOrder(opts.videoId);
+
+    const order = orderKeyBeforeItem(items, opts.beforeItemId);
+    if (order === null) {
+      return yield* new NotFoundError({
+        type: "createClip",
+        params: { videoId: opts.videoId, beforeItemId: opts.beforeItemId },
+      });
+    }
+
+    const [clip] = yield* makeDbCall(() =>
+      db
+        .insert(clips)
+        .values({
+          videoId: opts.videoId,
+          videoFilename: opts.videoFilename,
+          sourceStartTime: opts.sourceStartTime,
+          sourceEndTime: opts.sourceEndTime,
+          order,
+          archived: false,
+          text: opts.text,
+          // Its text comes from the Footage's own transcript.
+          transcriptionStatus: "done",
+          // Clip Origin: only the `cvm` CLI calls this (`cvm clip add`), and a
+          // Clip it builds from Footage already filmed is not new filming.
+          origin: "cli",
+        })
+        .returning()
+    );
+
+    const createdClipId = clip!.id;
+    yield* writeTranscriptWords(db, createdClipId, opts.transcriptWords);
+
+    yield* recordEdit(db, {
+      kind: "clip",
+      id: createdClipId,
+      action: "create",
+    });
+    return clip!;
+  });
+
+  const chapterOps = createChapterOperationsUnwrapped(db);
+  const transcriptWordOps = createTranscriptWordOperationsUnwrapped(db);
+  const retimeOps = createClipRetimeOperationsUnwrapped(db);
+
+  const appendClips = Effect.fn("addClips")(function* (opts: {
+    videoId: string;
+    insertionPoint:
+      | { type: "start" }
+      | { type: "after-clip"; databaseClipId: string }
+      | { type: "after-chapter"; chapterId: string };
+    clips: readonly {
+      inputVideo: string;
+      startTime: number;
+      endTime: number;
+    }[];
+  }) {
+    const { videoId, insertionPoint, clips: inputClips } = opts;
+    yield* requireDraftForVideo(db, videoId);
+    let prevOrder: string | null | undefined = null;
+    let nextOrder: string | null | undefined = null;
+
+    const allItems = timelineKeys(yield* readTimeline(db, videoId));
+
+    if (insertionPoint.type === "start") {
+      // Insert before all items
+      prevOrder = null;
+      const firstItem = allItems[0];
+      nextOrder = firstItem?.order;
+    } else if (insertionPoint.type === "after-clip") {
+      // Insert after specific clip, but before any section that follows it
+      const insertAfterClipIndex = allItems.findIndex(
+        (item) =>
+          item.type === "clip" && item.id === insertionPoint.databaseClipId
+      );
+
+      if (insertAfterClipIndex === -1) {
+        return yield* new NotFoundError({
+          type: "appendClips",
+          params: { videoId, insertionPoint },
+          message: `Could not find a clip to insert after`,
+        });
+      }
+
+      const insertAfterItem = allItems[insertAfterClipIndex];
+      prevOrder = insertAfterItem?.order;
+
+      // Get the next item (could be a clip OR a section)
+      const nextItem = allItems[insertAfterClipIndex + 1];
+      nextOrder = nextItem?.order;
+    } else if (insertionPoint.type === "after-chapter") {
+      // Insert after specific chapter
+      const insertAfterSectionIndex = allItems.findIndex(
+        (item) =>
+          item.type === "chapter" && item.id === insertionPoint.chapterId
+      );
+
+      if (insertAfterSectionIndex === -1) {
+        return yield* new NotFoundError({
+          type: "appendClips",
+          params: { videoId, insertionPoint },
+          message: `Could not find a chapter to insert after`,
+        });
+      }
+
+      const insertAfterItem = allItems[insertAfterSectionIndex];
+      prevOrder = insertAfterItem?.order;
+
+      const nextItem = allItems[insertAfterSectionIndex + 1];
+      nextOrder = nextItem?.order;
+    }
+
+    const orders = generateNKeysBetween(
+      prevOrder ?? null,
+      nextOrder ?? null,
+      inputClips.length
+    );
+
+    const clipsResult = yield* makeDbCall(() =>
+      db
+        .insert(clips)
+        .values(
+          inputClips.map((clip, index) => ({
+            ...clip,
+            videoId,
+            videoFilename: clip.inputVideo,
+            sourceStartTime: clip.startTime,
+            sourceEndTime: clip.endTime,
+            order: orders[index]!,
+            archived: false,
+            text: "",
+            // A fresh recording has no text until its Transcription lands.
+            transcriptionStatus: "queued" as const,
+          }))
+        )
+        .returning()
+    );
+
+    yield* recordEdits(
+      db,
+      "clip",
+      clipsResult.map((clip) => clip.id),
+      "create"
+    );
+    return clipsResult;
+  });
+
+  const createClipWebLinks = Effect.fn("createClipWebLinks")(function* (
+    clipId: string,
+    links: readonly {
+      url: string;
+      title: string | null;
+      capturedAt: number;
+    }[]
+  ) {
+    if (links.length === 0) return [];
+    yield* requireDraftForClip(db, clipId);
+
+    const inserted = yield* makeDbCall(() =>
+      db
+        .insert(clipWebLinks)
+        .values(
+          links.map((link) => ({
+            clipId,
+            url: link.url,
+            title: link.title,
+            capturedAt: toDate(link.capturedAt),
+          }))
+        )
+        .returning()
+    );
+
+    yield* recordEdits(
+      db,
+      "clip-web-link",
+      inserted.map((link) => link.id),
+      "create"
+    );
+    return inserted;
+  });
+
+  const deleteClipWebLink = Effect.fn("deleteClipWebLink")(function* (
+    linkId: string
+  ) {
+    yield* requireDraftForClipWebLink(db, linkId);
+    yield* recordEdit(db, {
+      kind: "clip-web-link",
+      id: linkId,
+      action: "delete",
+    });
+    yield* makeDbCall(() =>
+      db.delete(clipWebLinks).where(eq(clipWebLinks.id, linkId))
+    );
+    return { success: true };
+  });
+
+  const listClipSecondsByVideoIds = Effect.fn("listClipSecondsByVideoIds")(
+    function* (videoIds: readonly string[]) {
+      if (videoIds.length === 0) return [];
+      return yield* makeDbCall(() =>
+        db
+          .select({
+            videoId: clips.videoId,
+            seconds: sql<number>`sum(${clips.sourceEndTime} - ${clips.sourceStartTime})::double precision`,
+          })
+          .from(clips)
+          .where(
+            and(
+              inArray(clips.videoId, [...videoIds]),
+              eq(clips.archived, false)
+            )
+          )
+          .groupBy(clips.videoId)
+      );
+    }
+  );
+
+  return {
+    listClipSecondsByVideoIds,
+    getClipById,
+    getClipWithRecordingSession,
+    getClipsByIds,
+    getClipsWithRecordingSessionByIds,
+    updateClip,
+    setTranscriptionStatus,
+    listVideosWithStuckTranscriptions,
+    failStuckTranscriptions,
+    setClipZoom,
+    archiveClip,
+    restoreClip,
+    reorderClip,
+    listTimelineOrder,
+    ...createClipMoveOperationsUnwrapped(db, {
+      getClipById,
+      listTimelineOrder,
+    }),
+    createClip,
+    ...chapterOps,
+    appendClips,
+    createClipWebLinks,
+    deleteClipWebLink,
+    ...transcriptWordOps,
+    ...retimeOps,
+    ...createClipLayerOperationsUnwrapped(db),
+    ...createClipSplitOperationsUnwrapped(db),
+  };
+};
+
+/** Each write runs in one txn with its draft-guard's version-row lock (#1403). */
+export const createClipOperations = (db: Database) =>
+  transactionalizeWrites(db, createClipOperationsUnwrapped, [
+    "updateClip",
+    "setTranscriptionStatus",
+    "failStuckTranscriptions",
+    "setClipZoom",
+    "archiveClip",
+    "restoreClip",
+    "reorderClip",
+    "moveClipToPosition",
+    "moveClipToVideo",
+    "createClip",
+    "createChapter",
+    "createChapterAtInsertionPoint",
+    "createChapterAtPosition",
+    "createChapterAtItem",
+    "updateChapter",
+    "archiveChapter",
+    "reorderChapter",
+    "moveChapterToPosition",
+    "linkChapterLearningGoals",
+    "unlinkChapterLearningGoals",
+    "setChapterLearningGoals",
+    "appendClips",
+    "createClipWebLinks",
+    "deleteClipWebLink",
+    "replaceTranscriptWords",
+    "setClipText",
+    "retimeClip",
+    "setClipLayers",
+    "splitClip",
+  ]);
+
+export class ClipOperationsService extends Effect.Service<ClipOperationsService>()(
+  "ClipOperationsService",
+  {
+    effect: Effect.gen(function* () {
+      const db = yield* DrizzleService;
+      return createClipOperations(db);
+    }),
+  }
+) {}

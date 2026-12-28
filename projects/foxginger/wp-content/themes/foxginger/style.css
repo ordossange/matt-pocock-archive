@@ -1,0 +1,329 @@
+/* Variables */
+/* Presets */
+h1 {
+  font-family: 'Cormorant Garamond', serif; }
+
+h2, h3, h4, h5, h6, p {
+  font-family: 'Khand', sans-serif; }
+
+p {
+  font-size: 16px; }
+
+/* Background */
+.home-background {
+  background-color: #fff; }
+
+.fish-background {
+  background-image: url("https://www.georgestradition.co.uk/wp-content/uploads/2015/12/gluten.jpg");
+  background-size: cover;
+  background-position: center center;
+  opacity: 0.85; }
+
+.tapas-background {
+  background-image: url("https://d1wb0ukcj65cfk.cloudfront.net/restaurant_original/296f49ca-4084-4fce-ae67-94928a73ca2d.jpg");
+  background-size: cover;
+  background-position: center center;
+  opacity: 0.85; }
+
+.chicken-background {
+  background-image: url("https://siliconeer.com/current/wp-content/uploads/2017/06/PAGE-RECIPE-JEERA-CHICKEN-01-SLIDER-DSC_4857.jpg");
+  background-size: cover;
+  background-position: center center;
+  opacity: 0.85; }
+
+.content-area {
+  background-color: #eee;
+  padding-bottom: 40px; }
+
+/* Elements */
+/* Buttons */
+.slide-button {
+  font-size: 20px;
+  line-height: 45px;
+  display: inline-block;
+  padding: 0px 50px;
+  margin: 0;
+  border: none;
+  color: white;
+  font-family: 'Khand', sans-serif;
+  /* Old browsers */
+  background: linear-gradient(to left, #62A928 50%, #E07503 50%);
+  background-size: 200% 100%;
+  background-position: 100% 100%;
+  transition: background-position 0.5s ease;
+  cursor: pointer; }
+  .slide-button:hover {
+    color: white;
+    text-decoration: none;
+    background-position: 0 0; }
+  .slide-button:visited {
+    color: white; }
+
+.disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: #333; }
+  .disabled:hover {
+    background-position: 100% 100%; }
+
+/* Price Indicator */
+.price-box {
+  height: 45px;
+  padding: 0px 10px;
+  color: #333;
+  font-family: 'Khand', sans-serif;
+  display: inline-block;
+  background-color: #eee;
+  margin: 0; }
+  .price-box span {
+    line-height: 45px;
+    font-size: 20px;
+    margin: 0; }
+
+/* Nav Bar */
+.nav-bar__container {
+  position: relative; }
+
+.nav-bar {
+  position: absolute;
+  top: 20px;
+  right: 20px; }
+  .nav-bar ul {
+    list-style: none; }
+    .nav-bar ul li {
+      display: inline-block;
+      margin-left: 20px; }
+      .nav-bar ul li a {
+        font-family: 'Khand', sans-serif;
+        color: #333;
+        transition: all 0.2s; }
+        .nav-bar ul li a:hover {
+          color: #333;
+          text-decoration: none;
+          opacity: 0.6; }
+
+/* Title */
+.title-text__container {
+  margin-top: 100px;
+  color: #333; }
+  .title-text__container h1 {
+    font-size: 70px;
+    font-family: 'Great Vibes', serif;
+    margin: 0;
+    margin-bottom: 15px; }
+    @media (max-width: 992px) {
+      .title-text__container h1 {
+        font-size: 40px;
+        text-align: center; } }
+  .title-text__container h2 {
+    line-height: 35px;
+    font-size: 27px;
+    font-weight: 300;
+    font-family: 'Khand', sans-serif;
+    margin: 0;
+    margin-bottom: 10px; }
+    @media (max-width: 992px) {
+      .title-text__container h2 {
+        text-align: center;
+        font-size: 20px; } }
+
+.title-text__link:hover {
+  text-decoration: none; }
+.title-text__link h1 {
+  color: #333;
+  transition: opacity 0.2s; }
+  .title-text__link h1:hover {
+    opacity: 0.6;
+    color: #333;
+    text-decoration: none; }
+  .title-text__link h1:visited {
+    color: #333; }
+
+.title-text__buttons {
+  margin-top: 15px;
+  margin-bottom: 100px; }
+  @media (max-width: 992px) {
+    .title-text__buttons {
+      text-align: center; } }
+
+/* Food Showcase */
+.food-showcase__container {
+  color: white;
+  margin-top: 200px;
+  margin-bottom: 200px; }
+  .food-showcase__container h1 {
+    line-height: 45px;
+    font-size: 45px;
+    font-family: 'Cormorant Garamond', serif;
+    margin: 0; }
+  .food-showcase__container h2 {
+    line-height: 24px;
+    font-size: 20px;
+    margin: 20px 0px;
+    font-family: 'Khand', sans-serif; }
+  .food-showcase__container p {
+    margin: 0;
+    margin-top: 16px;
+    font-size: 16px;
+    line-height: 16px;
+    font-style: italic; }
+
+.food-showcase__dark-spot {
+  background-color: rgba(0, 0, 0, 0.8);
+  padding: 40px;
+  box-sizing: border-box; }
+
+/* Page */
+.page-heading {
+  margin: 40px 0px;
+  font-size: 40px;
+  font-family: 'Cormorant Garamond', serif; }
+
+/* Footer */
+.social-links {
+  box-sizing: border-box;
+  padding: 40px;
+  text-align: center; }
+  .social-links a {
+    font-size: 30px;
+    color: #666;
+    padding: 0px 5px;
+    transition: all 0.2s; }
+    .social-links a:hover {
+      opacity: 0.6;
+      color: #666; }
+
+/* Menu */
+.menu__section-title, .menu__subsection-title {
+  font-family: 'Cormorant Garamond', serif; }
+
+.menu__ul {
+  list-style: none;
+  padding: 0; }
+  .menu__ul li:nth-child(odd) {
+    background-color: #ddd; }
+  .menu__ul li {
+    margin: 0;
+    padding: 0;
+    height: 45px; }
+    .menu__ul li span {
+      line-height: 45px;
+      vertical-align: middle;
+      font-size: 16px;
+      margin-left: 10px;
+      font-family: 'Khand', sans-serif; }
+    .menu__ul li a {
+      float: right;
+      font-size: 16px;
+      padding: 0px 10px;
+      height: 45px; }
+    .menu__ul li div {
+      float: right;
+      width: 60px;
+      font-size: 20px;
+      background: transparent; }
+
+/* Basket */
+.basket .basket__title {
+  display: block;
+  line-height: 60px;
+  font-family: 'Cormorant Garamond', serif;
+  color: #333;
+  margin: 0;
+  padding-left: 10px; }
+.basket ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-family: 'Khand', sans-serif; }
+.basket li {
+  width: 100%;
+  height: 35px;
+  line-height: 35px;
+  background-color: #ddd; }
+  .basket li .basket__item-title {
+    margin-left: 10px; }
+  .basket li div {
+    float: right;
+    width: 50px;
+    text-align: center; }
+  .basket li a {
+    background: linear-gradient(to left, #777 50%, #E07503 50%);
+    background-size: 200% 100%;
+    background-position: 100% 100%;
+    float: right;
+    display: block;
+    height: 35px;
+    line-height: 35px;
+    font-size: 15px;
+    padding: 0px 10px; }
+
+.basket__total-price {
+  height: 45px;
+  line-height: 45px;
+  position: relative; }
+  .basket__total-price h3 {
+    display: inline-block;
+    margin: 0;
+    line-height: 45px;
+    z-index: 5;
+    position: absolute;
+    left: 10;
+    font-size: 20px;
+    font-family: 'Khand', sans-serif;
+    color: white; }
+  .basket__total-price a {
+    right: 0;
+    line-height: 45px;
+    height: 45px;
+    width: 100%;
+    padding: 0px 10px 0px 0px;
+    position: absolute;
+    text-align: right;
+    z-index: 4; }
+
+.mobile-basket-button {
+  font-size: 40px;
+  padding: 20px;
+  color: white;
+  border-radius: 100px;
+  position: fixed;
+  bottom: 30px;
+  right: 20px;
+  z-index: 999;
+  background: linear-gradient(to left, #E07503 50%, #666 50%);
+  background-size: 200% 100%;
+  background-position: 100% 100%;
+  transition: background-position 0.5s ease;
+  cursor: pointer; }
+  .mobile-basket-button:hover {
+    color: white;
+    text-decoration: none;
+    background-position: 0 0; }
+
+/* Order */
+.order-display__title, .order-display__total {
+  font-family: 'Cormorant Garamond', serif; }
+
+#order-display ul {
+  list-style: none;
+  padding: 0;
+  margin: 0; }
+  #order-display ul li:nth-child(odd) {
+    background-color: #ddd; }
+#order-display li {
+  font-family: 'Khand', sans-serif;
+  height: 35px;
+  line-height: 35px;
+  padding-left: 10px; }
+
+.order-form p {
+  margin-top: 15px;
+  margin-bottom: 0px; }
+.order-form input[type="text"], .order-form textarea {
+  width: 100%;
+  margin-bottom: 2px; }
+.order-form textarea {
+  resize: none; }
+
+/*# sourceMappingURL=style.css.map */

@@ -1,0 +1,32 @@
+name: cockney
+displayName: Cockney
+sounds:
+  - TH
+  - DH
+  - L
+  - AY
+wordsToRecord:
+  - this
+  - accept
+  - voice
+  - brush
+  - measure
+  - drop
+  - by
+  - foot
+  - approach
+  - enjoy
+  - band
+  - table
+  - year
+  - against
+  - finish
+  - empty
+  - forget
+  - ago
+  - catch
+  - jacket
+  - been
+  - still
+  - very
+  - 'yes'

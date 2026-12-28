@@ -1,0 +1,8 @@
+node_modules
+
+/.cache
+/build
+.env
+public/uploads
+coverage
+vite.config.ts.*

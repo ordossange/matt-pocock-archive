@@ -1,0 +1,30 @@
+word: during
+translation:
+  - D
+  - UH
+  - R
+  - IH
+  - NG
+availableAccents:
+  - general-american
+  - irish
+  - rp
+  - liverpool
+  - cockney
+recordings:
+  - accent: general-american
+    src: general-american/during.webm
+  - accent: irish
+    src: irish/during.webm
+  - accent: rp
+    src: rp/during.webm
+  - accent: liverpool
+    src: liverpool/during.webm
+  - accent: cockney
+    src: cockney/during.webm
+relatedWords:
+  - admit
+  - think
+  - evening
+  - blink
+  - anything

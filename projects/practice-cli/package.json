@@ -1,0 +1,23 @@
+{
+  "name": "practice-cli",
+  "bin": {
+    "practice": "./dist/index.js"
+  },
+  "version": "0.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "link-cli": "yarn --global unlink practice-cli && chmod +x ./dist/index.js && yarn --global link",
+    "dev": "tsc -w"
+  },
+  "keywords": [],
+  "author": "Matt Pocock",
+  "license": "ISC",
+  "devDependencies": {
+    "@types/node": "^20.5.0",
+    "typescript": "^5.1.6"
+  },
+  "dependencies": {
+    "commander": "^11.0.0"
+  }
+}

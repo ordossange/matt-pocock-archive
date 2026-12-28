@@ -1,0 +1,275 @@
+{
+  "sse-route": [
+    {
+      "file": "apps/local/app/routes/api.videos.$videoId.autofill-chapters.ts",
+      "count": 1,
+      "reason": "Interactive, not background work: the chapter Autofill modal streams to the person watching it (the plan's question 5). Stays."
+    },
+    {
+      "file": "apps/local/app/routes/api.videos.$videoId.recorder.events.ts",
+      "count": 1,
+      "reason": "A live Recording Session, not background work: the CVM recorder's events for the editor open on that Video. Its listening keeps the recorder open for that Video (the Cam Link and the previews); the recorder service records and the app server's recorder client saves whether or not anyone listens, so closing it cancels no recording."
+    },
+    {
+      "file": "apps/local/app/routes/api.av-calibration.meter.ts",
+      "count": 1,
+      "reason": "Live, not background work: the AV Calibration page's level meter (#2078). Listening is what runs the recorder service's mic-only ffmpeg.exe, and the last listener going stops it, so it must end with the tab, the opposite of a Job. Stays."
+    },
+    {
+      "file": "apps/local/app/routes/api.storage.scan.ts",
+      "count": 1,
+      "reason": "Live, not background work: the Storage page's scan (#2107, spec #2103 decision 6). It is read-only, counted fresh for the person watching the page, and must stop when the tab goes (a scan must never keep reading a slow USB drive in the background): the opposite of a Job. Moves are Jobs; this is not."
+    },
+    {
+      "file": "apps/local/app/routes/api.storage.buckets.$bucketId.files.ts",
+      "count": 1,
+      "reason": "Live, not background work: the per-bucket page's listing (#2108), the Storage page's read-only walk kept to one Storage Bucket. It is for the person watching the page and must stop when the tab goes, like the scan: the opposite of a Job."
+    },
+    {
+      "file": "apps/local/app/routes/api.streaming.chat.events.ts",
+      "count": 1,
+      "reason": "A live stream, not background work: the Streaming tab hears the picked Broadcast's live chat as it's posted (#2453). It only listens: the app server reads the chat from the pick to End Stream whether or not anyone listens, so closing it cancels nothing."
+    }
+  ],
+  "browser-driver": [
+    {
+      "file": "apps/local/app/features/video-editor/components/autofill-chapters-modal.tsx",
+      "count": 1,
+      "reason": "Interactive, not background work: the chapter Autofill modal (the plan's question 5). Stays."
+    },
+    {
+      "file": "apps/local/app/features/video-editor/use-cvm-recorder.ts",
+      "count": 1,
+      "reason": "A live Recording Session, not background work: the editor hears the CVM recorder's events (saved Clips) while it is open. Its listening keeps the recorder (and the Cam Link) open for that Video; it cancels no recording."
+    },
+    {
+      "file": "apps/local/app/features/av-calibration/use-level-meter.ts",
+      "count": 1,
+      "reason": "Live, not background work: the AV Calibration page listens to the level meter while it is open (#2078). Closing the stream is what stops the meter and lets the mic go, so it must end with the tab, the opposite of a Job. Stays."
+    },
+    {
+      "file": "apps/local/app/features/storage/use-storage-page.ts",
+      "count": 1,
+      "reason": "Live, not background work: the Storage page listens to its read-only scan while open, and closing the stream is what stops the walk (#2107). Stays."
+    },
+    {
+      "file": "apps/local/app/features/storage/use-bucket-page.ts",
+      "count": 1,
+      "reason": "Live, not background work: the per-bucket page listens to its read-only listing while open, and closing the stream is what stops the walk (#2108). Stays."
+    },
+    {
+      "file": "apps/local/app/features/streaming/broadcast-chat-view.tsx",
+      "count": 1,
+      "reason": "A live stream, not background work: the Streaming tab shows the picked Broadcast's live chat while it is open (#2453). Closing it cancels nothing; the app server keeps reading the chat until End Stream."
+    }
+  ],
+  "spawn": [
+    {
+      "file": "apps/local/app/services/ffmpeg-run.ts",
+      "count": 1,
+      "reason": "Sidecar only: the ffmpeg encode runner. It asks for SidecarContext, and no module a route reaches may import it (apps/local/.dependency-cruiser.spawn.cjs)."
+    },
+    {
+      "file": "apps/local/app/services/ffmpeg-encode-commands.ts",
+      "count": 1,
+      "reason": "Sidecar only: the export and vertical-Short encodes. They ask for SidecarContext, and no module a route reaches may import them (apps/local/.dependency-cruiser.spawn.cjs)."
+    },
+    {
+      "file": "apps/local/app/services/overlay-content-renderer.ts",
+      "count": 1,
+      "reason": "Sidecar only: the Overlay renderer (Remotion's bin.mjs). It asks for SidecarContext, and no module a route reaches may import it (apps/local/.dependency-cruiser.spawn.cjs)."
+    },
+    {
+      "file": "apps/local/app/services/overlay-frame.ts",
+      "count": 1,
+      "reason": "Interactive: the overlay renderer's process boundary (Remotion's bin.mjs). The only call outside the Sidecar is one frame as a PNG (a Short's overlay, or a Landscape Video's Definition Card or Bullet Panel), for the editor's paused preview (`clips.$clipId.frame.ts`) or `cvm clip frame`, which someone waits on, as on a still, behind the Still Gate. The whole overlay for the render-vertical Job goes through it from short-overlay-renderer.ts, which asks for SidecarContext and no route may reach (apps/local/.dependency-cruiser.spawn.cjs)."
+    },
+    {
+      "file": "apps/local/app/services/ffmpeg-commands.ts",
+      "count": 4,
+      "reason": "Shared by the app server and the Sidecar. On the app server: one frame for the Article Writer's screenshot, and a Clip's first or last frame for a thumbnail (runStill, for video-processing-service.ts). In the Sidecar the same calls serve exports, the vertical Short and Footage transcription. The encodes are in ffmpeg-encode-commands.ts (Sidecar only)."
+    },
+    {
+      "file": "apps/local/app/services/whisper-transcription-service.ts",
+      "count": 1,
+      "reason": "Sidecar only: ffmpeg extracts the audio Whisper transcribes, for a Clip (the transcribe-clips Job), a vertical Short (the render-vertical Job) or a Footage file (the transcribe-footage Job, which `cvm footage transcribe` enqueues). Those ask for SidecarContext, and no module a route reaches may import it (apps/local/.dependency-cruiser.spawn.cjs)."
+    },
+    {
+      "file": "apps/local/app/packages/clap-step/lib/ffmpeg.ts",
+      "count": 1,
+      "reason": "Interactive: the AV Calibration page's clap step (#2137) waits on each. A short read of the mic around the clap, one camera frame as a JPEG, or Play's 2 s clip (NVENC, or CPU libx264 with 2 threads when there is no usable GPU), while Matt lines up a clap."
+    },
+    {
+      "file": "apps/local/app/services/footage-probe.ts",
+      "count": 1,
+      "reason": "Interactive: `cvm footage import` runs one read-only ffprobe on the file the author names, and waits on it for a moment, to refuse a file that is not 16:9 before anything is copied or queued. The copy itself is the import-footage Job."
+    }
+  ],
+  "network": [
+    {
+      "file": "apps/local/app/features/branch-bar/use-branch-bar.ts",
+      "count": 1,
+      "reason": "Browser: GETs the open page's Branch Bar (Branch, switcher options, uncommitted-change count) from the app's own branch-bar resource route while the author is on an editing page, after each write, on focus and every 30 seconds. Quick, watched, not outbound."
+    },
+    {
+      "file": "apps/local/app/features/planning-diagram/planning-goal-database.ts",
+      "count": 1,
+      "reason": "Browser: POSTs one Planning Diagram goal edit, or one arrow between goal boxes, to the app's own planning-goals or planning-dependencies route action while the author is on the diagram, and answers its refusal. Not outbound."
+    },
+    {
+      "file": "apps/local/app/features/planning-diagram/planning-persistence.ts",
+      "count": 3,
+      "reason": "Browser: POSTs the Course's Planning Diagram document, at the Rev it last read, to the app's own planning-diagram route action a moment after the author edits the canvas, and answers its Stale Write refusal; POSTs one box's Placement to the app's own planning-placements route action a moment after the author moves it; and POSTs the author's one-time import of the diagram this browser kept before the database did to the app's own planning-import route action when he confirms it. Not outbound."
+    },
+    {
+      "file": "apps/local/app/routes/api.auth.dropbox.callback.ts",
+      "count": 1,
+      "reason": "Interactive: the Dropbox OAuth callback trades its code for a token once, while the author's browser waits on the redirect."
+    },
+    {
+      "file": "apps/local/app/routes/api.auth.google.callback.ts",
+      "count": 1,
+      "reason": "Interactive: the Google OAuth callback trades its code for a token once, while the author's browser waits on the redirect."
+    },
+    {
+      "file": "apps/local/app/routes/api.feedback.ts",
+      "count": 1,
+      "reason": "Interactive: \"Send feedback\" asks Haiku for an issue title once, while the dialog waits."
+    },
+    {
+      "file": "apps/local/app/routes/api.links.fetch-title.ts",
+      "count": 1,
+      "reason": "Quick: one GET for a page title, with a 5s timeout, while the link form waits."
+    },
+    {
+      "file": "apps/local/app/routes/api.videos.$videoId.generate.ts",
+      "count": 1,
+      "reason": "The author watches: one Haiku call for a Video's text, while the button waits."
+    },
+    {
+      "file": "apps/local/app/routes/videos.$videoId.filming-agent.ts",
+      "count": 1,
+      "reason": "The author watches: one turn of the Filming Agent Conversation, its reply streamed to the editor and the teleprompter while the Suggestions tab or the teleprompter's Suggestion view is open. A conversation, not background work."
+    },
+    {
+      "file": "apps/local/app/routes/videos.$videoId.suggest-next-clip.ts",
+      "count": 1,
+      "reason": "The author watches: the next line, streamed to the editor and the teleprompter while the Suggestions tab or the teleprompter's Suggestion view is open, not background work."
+    },
+    {
+      "file": "apps/local/app/services/ai-hero-auth-service.ts",
+      "count": 3,
+      "reason": "Interactive: AI Hero's device login (code, poll, userinfo) while the author signs in; the token it holds is read by the posting path."
+    },
+    {
+      "file": "apps/local/app/services/ai-hero-shortlink-service.ts",
+      "count": 1,
+      "reason": "Quick: one find-or-create per shortlink, for a handful of URLs on the post page; idempotent, so a re-run duplicates nothing."
+    },
+    {
+      "file": "apps/local/app/services/ai-hero-upload-service.ts",
+      "count": 10,
+      "reason": "The posting path: AI Hero and Skills Changelog posts, which ask for SidecarContext and run only as posting Jobs, plus the read-only post check (findAiHeroPost)."
+    },
+    {
+      "file": "apps/local/app/services/background-removal-service.ts",
+      "count": 1,
+      "reason": "Interactive: one remove.bg call (1-3s) while the thumbnail editor waits."
+    },
+    {
+      "file": "apps/local/app/services/buffer-api-service.server.ts",
+      "count": 1,
+      "reason": "The posting path: Buffer's API, reached only through buffer-posting-orchestration.server.ts, which asks for SidecarContext."
+    },
+    {
+      "file": "apps/local/app/services/cloudinary-service.ts",
+      "count": 1,
+      "reason": "Sidecar only in practice: the upload-images Job (sidecar/kinds/upload-images.ts) is the one caller of an upload; the app layer builds the client but no route uploads."
+    },
+    {
+      "file": "apps/local/app/services/document-writing-agent.ts",
+      "count": 1,
+      "reason": "The author watches: the Article Writer's document conversation, streamed to the person writing."
+    },
+    {
+      "file": "apps/local/app/services/dropbox-fetch.ts",
+      "count": 1,
+      "reason": "The Publish Job's Dropbox calls (Sidecar), plus one read-only course.json read by the Publish page loader when a Version is Pending."
+    },
+    {
+      "file": "apps/local/app/services/oauth-token-refresh.ts",
+      "count": 1,
+      "reason": "Quick: one token refresh POST before a YouTube or Dropbox call."
+    },
+    {
+      "file": "apps/local/app/services/text-generation-service.ts",
+      "count": 2,
+      "reason": "The author watches: a Video's description Autofill (one call) and the chapter Autofill stream; the Course Autofill Job calls the same service from the Sidecar."
+    },
+    {
+      "file": "apps/local/app/services/text-writing-agent.ts",
+      "count": 1,
+      "reason": "The author watches: the Article Writer's completions conversation, streamed to the person writing."
+    },
+    {
+      "file": "apps/local/app/services/youtube-upload-service.ts",
+      "count": 4,
+      "reason": "The posting path: the YouTube upload asks for SidecarContext and runs only as a posting Job, plus the read-only post check. Its thumbnails.set is one quick call, shared with the app server, which sets a Broadcast's thumbnail while Matt waits on the Streaming tab (#2680)."
+    },
+    {
+      "file": "apps/local/app/features/jobs/use-jobs.ts",
+      "count": 4,
+      "reason": "Browser: the Upload Manager's Retry, Cancel, Dismiss and stage history, each a call to the app's own route by the href job-wire.ts names (/api/jobs/…). Not outbound."
+    },
+    {
+      "file": "apps/local/app/lib/post-action.ts",
+      "count": 1,
+      "reason": "Browser: POSTs a form to the route action it is handed (a path on the app itself) while the author waits, for a modal's submit (useActionSubmit) and a confirmed save (postConfirmed), and rejects with the action's own error. Not outbound."
+    },
+    {
+      "file": "apps/local/app/lib/post-row-save.ts",
+      "count": 1,
+      "reason": "Browser: POSTs a save of one row, with the Rev its surface loaded, to the route action it is handed (a path on the app itself), and rejects with the action's own error or a Stale Write. Not outbound."
+    },
+    {
+      "file": "apps/local/app/features/thumbnail-editor/use-recorder-still.ts",
+      "count": 1,
+      "reason": "Interactive: the thumbnail camera on a CVM recorder Video fetches one still (a JPEG) from the local recorder service when the author presses Capture, while the modal waits."
+    },
+    {
+      "file": "apps/local/app/features/video-editor/latest-frame.ts",
+      "count": 1,
+      "reason": "Live, not background work: the recorder's camera and screen previews, pulled a frame at a time from the local recorder service while the editor (or the thumbnail camera) shows them (#2144). It stops with the view, the opposite of a Job."
+    },
+    {
+      "file": "apps/local/app/features/streaming/use-live-stream-reducer.ts",
+      "count": 1,
+      "reason": "Quick, and watched: the Streaming tab's Broadcast picker asks the app server for Matt's YouTube Broadcasts while he looks at the picker, before Go Live (#2451). Nothing is left to finish if he walks away."
+    },
+    {
+      "file": "apps/local/app/features/streaming/use-new-broadcast-reducer.ts",
+      "count": 1,
+      "reason": "Quick, and watched: New Broadcast (#2679) asks the app server to create a Broadcast while Matt waits on its form, which then shows how monetization and the bind went and picks it. A few small YouTube calls, before Go Live. The same one fetch sets a picked Broadcast's thumbnail (#2680) while Matt waits on its dialog."
+    },
+    {
+      "file": "apps/local/app/services/youtube-live-service.ts",
+      "count": 3,
+      "reason": "Quick, and watched: the YouTube Live service lists Matt's Broadcasts for the picker he is looking at (#2451), two small reads. It also reads the picked Broadcast's live chat for the app server's Broadcast chat (#2453), one streamList connection held open from the pick to End Stream: chat belongs to the live stream, is never stored, and is worth nothing once the stream is over, so it must not wait on a Job. At Go Live (#2456) it finds the YouTube stream whose ingest name is the Stream Key and binds the picked Broadcast to it if needed: one or two small calls while Matt waits on Go Live."
+    },
+    {
+      "file": "packages/core/db/planetscale-backup.ts",
+      "count": 1,
+      "reason": "Not app code: the PlanetScale backup before a production migrate (#2653, #2655). Only the apps/remote build step and the break-glass `pnpm db:migrate:prod` call it, and both must wait for the backup before they migrate, so it cannot be a Job."
+    },
+    {
+      "file": "apps/local/app/packages/http/lib/http-request.ts",
+      "count": 1,
+      "reason": "The fetch owner, not a call of its own: every httpRequest use is counted in the file that makes it, so each caller still answers for its own call."
+    },
+    {
+      "file": "apps/local/app/features/active-time/use-active-time.ts",
+      "count": 1,
+      "reason": "Browser: POSTs the open and just-closed stretches of Active Time (spans and Activity only) to the app's own active-time route action, every 30 seconds while the author works and when a stretch closes. Small, idempotent and retried on the next send. Not outbound."
+    }
+  ]
+}

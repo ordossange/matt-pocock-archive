@@ -1,0 +1,29 @@
+word: think
+translation:
+  - TH
+  - IH
+  - NG
+  - K
+availableAccents:
+  - general-american
+  - irish
+  - rp
+  - liverpool
+  - cockney
+recordings:
+  - accent: general-american
+    src: general-american/think.webm
+  - accent: irish
+    src: irish/think.webm
+  - accent: rp
+    src: rp/think.webm
+  - accent: liverpool
+    src: liverpool/think.webm
+  - accent: cockney
+    src: cockney/think.webm
+relatedWords:
+  - anything
+  - blink
+  - during
+  - evening
+  - busy

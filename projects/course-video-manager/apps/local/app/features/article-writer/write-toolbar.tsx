@@ -1,0 +1,416 @@
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ActionMenuContent } from "@/features/action-menu/action-menu";
+import { useConfirmDialog } from "@/features/action-menu/confirm-dialog";
+import {
+  copyDocumentGroups,
+  readmeGroups,
+  type ReadmeFolder,
+} from "./document-menus";
+import {
+  ChevronDown,
+  CopyIcon,
+  SaveIcon,
+  CheckIcon,
+  AlertTriangleIcon,
+  RadioIcon,
+  MessageSquareIcon,
+  MessagesSquareIcon,
+  SettingsIcon,
+  Trash2Icon,
+  RefreshCwIcon,
+} from "lucide-react";
+import type { LintViolation } from "./lint-rules";
+import type { Mode } from "./types";
+import { WriteModeDropdown } from "./write-mode-dropdown";
+
+export type SaveTargetFolder = ReadmeFolder;
+
+export interface WriteToolbarProps {
+  mode: Mode;
+  status: "streaming" | "submitted" | "ready" | "error";
+  isCopied: boolean;
+  messagesLength: number;
+  violations: LintViolation[];
+  availableFolders: readonly SaveTargetFolder[];
+  foldersWithReadme: Set<string>;
+  isStandalone: boolean;
+  isDocumentMode: boolean;
+  lastAssistantMessageText: string;
+  writeToReadmeFetcherState: "idle" | "submitting" | "loading";
+  hasUnresolvedScreenshots: boolean;
+  onModeChange: (mode: Mode) => void;
+  onCopyToClipboard: () => void;
+  onCopyAsRichText: () => void;
+  onCopyConversationHistory: () => void;
+  onGoLive: () => void;
+  onFixLintViolations: () => void;
+  onOpenBannedPhrases: () => void;
+  onRegenerate: () => void;
+  onClearChat: () => void;
+  onWriteToReadme: (
+    mode: "write" | "append",
+    targetFolder: SaveTargetFolder
+  ) => void;
+}
+
+export function WriteToolbar(props: WriteToolbarProps) {
+  const {
+    mode,
+    status,
+    isCopied,
+    messagesLength,
+    violations,
+    availableFolders,
+    foldersWithReadme,
+    isStandalone,
+    isDocumentMode,
+    lastAssistantMessageText,
+    writeToReadmeFetcherState,
+    onModeChange,
+    onCopyToClipboard,
+    onCopyAsRichText,
+    onCopyConversationHistory,
+    onGoLive,
+    onFixLintViolations,
+    onOpenBannedPhrases,
+    onRegenerate,
+    onClearChat,
+    onWriteToReadme,
+    hasUnresolvedScreenshots,
+  } = props;
+
+  return (
+    <div className="mb-4 flex gap-2 items-center">
+      <WriteModeDropdown mode={mode} onModeChange={onModeChange} />
+      {!isDocumentMode && (
+        <CopyButtons
+          mode={mode}
+          status={status}
+          isCopied={isCopied}
+          messagesLength={messagesLength}
+          lastAssistantMessageText={lastAssistantMessageText}
+          hasUnresolvedScreenshots={hasUnresolvedScreenshots}
+          onCopyToClipboard={onCopyToClipboard}
+          onCopyAsRichText={onCopyAsRichText}
+          onCopyConversationHistory={onCopyConversationHistory}
+        />
+      )}
+      {mode === "interview-prep" && messagesLength > 0 && (
+        <Button
+          variant="default"
+          size="sm"
+          onClick={onGoLive}
+          disabled={status === "streaming"}
+        >
+          <RadioIcon className="h-4 w-4 mr-1" />
+          Go Live
+        </Button>
+      )}
+      {!isDocumentMode && violations.length > 0 && (
+        <LintFixButton
+          violations={violations}
+          onFixLintViolations={onFixLintViolations}
+        />
+      )}
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={onOpenBannedPhrases}
+            >
+              <SettingsIcon className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Manage banned phrases</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+      {messagesLength > 0 && (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={onRegenerate}
+                disabled={status === "streaming" || status === "submitted"}
+              >
+                <RefreshCwIcon className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Regenerate last response</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
+      {messagesLength > 0 && (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={onClearChat}
+                disabled={status === "streaming"}
+              >
+                <Trash2Icon className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Clear chat</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
+      {!isStandalone && !isDocumentMode && (
+        <ReadmeDropdown
+          availableFolders={availableFolders}
+          foldersWithReadme={foldersWithReadme}
+          status={status}
+          writeToReadmeFetcherState={writeToReadmeFetcherState}
+          lastAssistantMessageText={lastAssistantMessageText}
+          hasUnresolvedScreenshots={hasUnresolvedScreenshots}
+          onWriteToReadme={onWriteToReadme}
+        />
+      )}
+    </div>
+  );
+}
+
+function CopyButtons(props: {
+  mode: Mode;
+  status: string;
+  isCopied: boolean;
+  messagesLength: number;
+  lastAssistantMessageText: string;
+  hasUnresolvedScreenshots: boolean;
+  onCopyToClipboard: () => void;
+  onCopyAsRichText: () => void;
+  onCopyConversationHistory: () => void;
+}) {
+  const {
+    mode,
+    status,
+    isCopied,
+    messagesLength,
+    lastAssistantMessageText,
+    hasUnresolvedScreenshots,
+    onCopyToClipboard,
+    onCopyAsRichText,
+    onCopyConversationHistory,
+  } = props;
+
+  const isConversationMode =
+    mode === "interview-prep" ||
+    mode === "interview" ||
+    mode === "brainstorming" ||
+    mode === "scoping-discussion";
+
+  if (isConversationMode) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={status === "streaming" || messagesLength === 0}
+          >
+            {isCopied ? (
+              <>
+                <CheckIcon className="h-4 w-4 mr-1" />
+                Copied
+              </>
+            ) : (
+              <>
+                <CopyIcon className="h-4 w-4 mr-1" />
+                Copy
+                <ChevronDown className="h-3 w-3 ml-1" />
+              </>
+            )}
+          </Button>
+        </DropdownMenuTrigger>
+        <ActionMenuContent
+          menu="dropdown"
+          groups={{
+            copy: [
+              {
+                label: "Copy Conversation History",
+                icon: MessagesSquareIcon,
+                onSelect: onCopyConversationHistory,
+              },
+              {
+                label: "Copy Last Message",
+                icon: MessageSquareIcon,
+                disabled: !lastAssistantMessageText,
+                onSelect: onCopyToClipboard,
+              },
+            ],
+          }}
+        />
+      </DropdownMenu>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={
+            status === "streaming" ||
+            !lastAssistantMessageText ||
+            hasUnresolvedScreenshots
+          }
+        >
+          {isCopied ? (
+            <>
+              <CheckIcon className="h-4 w-4 mr-1" />
+              Copied
+            </>
+          ) : (
+            <>
+              <CopyIcon className="h-4 w-4 mr-1" />
+              Copy
+              <ChevronDown className="h-3 w-3 ml-1" />
+            </>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <ActionMenuContent
+        menu="dropdown"
+        groups={copyDocumentGroups({
+          onCopyAsMarkdown: onCopyToClipboard,
+          onCopyAsRichText,
+        })}
+      />
+    </DropdownMenu>
+  );
+}
+
+function LintFixButton(props: {
+  violations: LintViolation[];
+  onFixLintViolations: () => void;
+}) {
+  const { violations, onFixLintViolations } = props;
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="outline" size="sm" onClick={onFixLintViolations}>
+            <AlertTriangleIcon className="h-4 w-4 mr-1 text-orange-500" />
+            Fix ({violations.reduce((sum, v) => sum + v.count, 0)})
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          <div className="space-y-1">
+            <p className="font-semibold">Lint Violations:</p>
+            {violations.map((v) => (
+              <p key={v.rule.id} className="text-sm">
+                • {v.rule.name}: {v.count} issue
+                {v.count > 1 ? "s" : ""}
+              </p>
+            ))}
+          </div>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+function ReadmeDropdown(props: {
+  availableFolders: readonly SaveTargetFolder[];
+  foldersWithReadme: Set<string>;
+  status: string;
+  writeToReadmeFetcherState: "idle" | "submitting" | "loading";
+  lastAssistantMessageText: string;
+  hasUnresolvedScreenshots: boolean;
+  onWriteToReadme: (
+    mode: "write" | "append",
+    targetFolder: SaveTargetFolder
+  ) => void;
+}) {
+  const {
+    availableFolders,
+    foldersWithReadme,
+    status,
+    writeToReadmeFetcherState,
+    lastAssistantMessageText,
+    hasUnresolvedScreenshots,
+    onWriteToReadme,
+  } = props;
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
+
+  return (
+    <>
+      {confirmDialog}
+      <DropdownMenu>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={
+                      status === "streaming" ||
+                      writeToReadmeFetcherState === "submitting" ||
+                      writeToReadmeFetcherState === "loading" ||
+                      !lastAssistantMessageText ||
+                      hasUnresolvedScreenshots
+                    }
+                  >
+                    {writeToReadmeFetcherState === "submitting" ||
+                    writeToReadmeFetcherState === "loading" ? (
+                      <>
+                        <SaveIcon className="h-4 w-4 mr-1" />
+                        Writing...
+                      </>
+                    ) : (
+                      <>
+                        <SaveIcon className="h-4 w-4 mr-1" />
+                        Readme
+                        <ChevronDown className="h-4 w-4 ml-1" />
+                      </>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Save to README</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+        <ActionMenuContent
+          menu="dropdown"
+          align="end"
+          groups={readmeGroups({
+            availableFolders,
+            foldersWithReadme,
+            onWriteToReadme,
+            confirm,
+          })}
+        />
+      </DropdownMenu>
+    </>
+  );
+}

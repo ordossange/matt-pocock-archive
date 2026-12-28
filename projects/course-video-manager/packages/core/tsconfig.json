@@ -1,0 +1,65 @@
+{
+  "include": ["**/*"],
+  "exclude": ["node_modules"],
+  "compilerOptions": {
+    // Effect language service. `tsc` is patched by `effect-tsgo patch` in the
+    // root `prepare` script, so `pnpm run typecheck` reports these. Only rules
+    // backed by CODING_STANDARDS.md (its Effect section) are errors; the rest
+    // of the rules that default to error are demoted to warnings, which print
+    // but do not fail `tsc`. Suggestions stay out of the CLI output.
+    // `scripts/check-effect-tsc.ts` fails `check` if `tsc` is not patched.
+    // See docs/plans/effect-codebase-health.md before promoting one.
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "includeSuggestionsInTsc": false,
+        "ignoreEffectWarningsInTscExitCode": true,
+        "overrides": [],
+        "diagnosticSeverity": {
+          "floatingEffect": "error",
+          "missingStarInYieldEffectGen": "error",
+          "returnEffectInGen": "error",
+          "runEffectInsideEffect": "error",
+          "missingReturnYieldStar": "error",
+          "catchUnfailableEffect": "error",
+          "tryCatchInEffectGen": "error",
+          "schemaSyncInEffect": "error",
+          "globalErrorInEffectFailure": "error",
+          "globalErrorInEffectCatch": "error",
+          "classSelfMismatch": "warning",
+          "effectFnImplicitAny": "warning",
+          "floatingEffectInVitest": "warning",
+          "missingEffectContext": "warning",
+          "missingEffectError": "warning",
+          "missingLayerContext": "warning",
+          "nonObjectEffectServiceType": "warning",
+          "overriddenSchemaConstructor": "warning",
+          "schemaLiteralNonFinite": "warning",
+          "schemaOpaqueInstanceMember": "warning"
+        }
+      }
+    ],
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "target": "ESNext",
+    // `nodenext`, not `bundler`. This package is consumed two ways: bundled by
+    // Vite for apps/local, and copied file-by-file onto Vercel for apps/remote,
+    // where plain Node's ESM loader reads the specifiers as written. Node
+    // resolves no extensions, so an extensionless `./foo` becomes a runtime
+    // ERR_MODULE_NOT_FOUND that no bundler ever shows you — the function dies
+    // on import, before any route runs. `nodenext` makes the typechecker refuse
+    // the specifier Node refuses, which is the only place that failure can be
+    // caught before it ships.
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "noUncheckedIndexedAccess": true,
+    "esModuleInterop": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  }
+}

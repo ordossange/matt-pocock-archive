@@ -1,0 +1,31 @@
+word: behind
+translation:
+  - B
+  - IH
+  - HH
+  - AY
+  - 'N'
+  - D
+availableAccents:
+  - general-american
+  - irish
+  - rp
+  - liverpool
+  - cockney
+recordings:
+  - accent: general-american
+    src: general-american/behind.webm
+  - accent: irish
+    src: irish/behind.webm
+  - accent: rp
+    src: rp/behind.webm
+  - accent: liverpool
+    src: liverpool/behind.webm
+  - accent: cockney
+    src: cockney/behind.webm
+relatedWords:
+  - finish
+  - anything
+  - evening
+  - ahead
+  - busy

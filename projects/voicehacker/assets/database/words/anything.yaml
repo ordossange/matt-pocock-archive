@@ -1,0 +1,31 @@
+word: anything
+translation:
+  - EH
+  - 'N'
+  - IY
+  - TH
+  - IH
+  - NG
+availableAccents:
+  - general-american
+  - irish
+  - rp
+  - liverpool
+  - cockney
+recordings:
+  - accent: general-american
+    src: general-american/anything.webm
+  - accent: irish
+    src: irish/anything.webm
+  - accent: rp
+    src: rp/anything.webm
+  - accent: liverpool
+    src: liverpool/anything.webm
+  - accent: cockney
+    src: cockney/anything.webm
+relatedWords:
+  - evening
+  - think
+  - behind
+  - believe
+  - during

@@ -1,0 +1,23 @@
+{
+  "name": "@sextant-tools/plugin-jest",
+  "version": "0.0.2",
+  "license": "MIT",
+  "repository": {
+    "url": "https://github.com/mattpocock/sextant"
+  },
+  "homepage": "https://github.com/mattpocock/sextant",
+  "author": {
+    "name": "Matt Pocock",
+    "email": "mpocock@me.com"
+  },
+  "main": "lib/index.js",
+  "dependencies": {
+    "@sextant-tools/core": "0.1.0",
+    "@sextant-tools/plugin-javascript-fixtures": "0.0.2",
+    "@sextant-tools/plugin-javascript-operations": "0.1.0",
+    "handlebars": "^4.7.6"
+  },
+  "devDependencies": {
+    "@types/jest": "^26.0.15"
+  }
+}

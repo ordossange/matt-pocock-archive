@@ -1,0 +1,22 @@
+word: this
+translation:
+  - DH
+  - IH
+  - S
+availableAccents:
+  - general-american
+  - irish
+  - rp
+recordings:
+  - accent: general-american
+    src: general-american/this.webm
+  - accent: irish
+    src: irish/this.webm
+  - accent: rp
+    src: rp/this.webm
+relatedWords:
+  - than
+  - once
+  - busy
+  - think
+  - believe

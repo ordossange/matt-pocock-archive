@@ -1,0 +1,26 @@
+{
+  "name": "actions-pr-merge-check",
+  "version": "0.0.2",
+  "description": "",
+  "main": "dist/index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "ncc build index.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mattpocock/actions-pr-merge-check.git"
+  },
+  "author": "Matt Pocock",
+  "license": "ISC",
+  "dependencies": {
+    "@actions/core": "^1.2.3",
+    "@actions/github": "^2.1.1",
+    "husky": "^4.2.3"
+  },
+  "husky": {
+    "hooks": {
+      "pre-commit": "npm run build && git add ."
+    }
+  }
+}

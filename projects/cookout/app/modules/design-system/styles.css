@@ -1,0 +1,297 @@
+@import "tailwindcss";
+
+/*
+ * Geist and Geist Mono ship with the board (#1240), the variable woff2 files from the `geist` package (SIL OFL), which
+ * the build copies into `/assets/`. Without them a browser uses Geist only where it is installed, so people and
+ * screenshots saw different fonts. Never from a CDN: boards are self-hosted and the CSP allows fonts from 'self' only.
+ */
+@font-face {
+  font-display: swap;
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 100 900;
+  src: url("geist/fonts/geist-sans/Geist-Variable.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 100 900;
+  src: url("geist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2");
+}
+
+/*
+ * Colour roles (#152). The accent means "this needs you" and nothing else:
+ * - mention-bar, mention-bg, mention-fg, mention-ink: the accent. Messages: a filled block; summaries and rows: a dot
+ *   (#209). A message that is for the reader gets the filled block (bg, with a bar on its left edge); in a closed thread
+ *   it has the same look as any closed message (#1279); a thread summary or Inbox row that is for the reader gets the accent dot (bar). Also the reader's own @name (fg on a faint tint),
+ *   every count badge of what is for the reader (bar, with ink text), and the warning dot of an agent the reader owns
+ *   that went offline unexpectedly (bar: a ring with a dot in its middle).
+ * - unread: the New line in a channel or thread, and nothing else.
+ * - link: the focus ring only. Links, chips, statuses and other people's @names are neutral.
+ * - foreground, muted-foreground: text; bold foreground is activity (unread, not for the reader).
+ * - destructive: errors.
+ * - online: the presence dot of an identity that is online, and nothing else.
+ * - noReply: the presence dot of a No-reply, an agent that only posts, and nothing else (ADR 0189).
+ * - background, card, muted, surface, accent, hover, border: neutral surfaces (accent is the selected row, not the
+ *   accent colour).
+ */
+@theme {
+  --font-sans:
+    "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --color-background: #0a0a0a;
+  --color-foreground: #ededed;
+  --color-card: #111111;
+  --color-muted: #1a1a1a;
+  --color-muted-foreground: #a1a1a1;
+  --color-border: #2e2e2e;
+  --color-accent: #1f1f1f;
+  --color-destructive: #ff6166;
+  --color-mention-bg: rgb(255 178 36 / 0.09);
+  --color-mention-bar: #f5a524;
+  --color-mention-fg: #ffc96b;
+  --color-mention-ink: #1f1300;
+  --color-unread: #ff6166;
+  --color-link: #52a8ff;
+  --color-online: #3ecf71;
+  --color-no-reply: #a78bfa;
+  --color-hover: rgb(255 255 255 / 0.035);
+  --color-surface: #0f0f0f;
+  --color-code-keyword: #ff7b9c;
+  --color-code-string: #7ee2a8;
+  --color-code-constant: #79c0ff;
+  --color-code-function: #d2a8ff;
+  --color-code-parameter: #ffa657;
+  --color-code-comment: #8b8b8b;
+  --color-code-punctuation: #b4b4b4;
+  --color-diff-added: rgb(62 207 113 / 0.16);
+  --color-diff-removed: rgb(255 97 102 / 0.16);
+  --radius-lg: 0.5rem;
+  /* A message a link opened (#293): held for 1.5 s, then faded by 2 s (#298); with reduced motion it stays until unmarked. */
+  --animate-linked-fade: linked-fade 2s ease-in forwards;
+
+  @keyframes linked-fade {
+    0%,
+    75% {
+      background-color: var(--color-accent);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+}
+
+:root {
+  color-scheme: dark;
+  --avatar-lightness: 0.64;
+  --avatar-chroma: 0.15;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-background: #ffffff;
+  --color-foreground: #171717;
+  --color-card: #fafafa;
+  --color-muted: #f2f2f2;
+  --color-muted-foreground: #6b6b6b;
+  --color-border: #e8e8e8;
+  --color-accent: #efefef;
+  --color-destructive: #d93036;
+  --color-mention-bg: #fff6e0;
+  --color-mention-bar: #f5a524;
+  --color-mention-fg: #8a5300;
+  --color-unread: #e5484d;
+  --color-link: #0068d6;
+  --color-online: #1f9d4c;
+  --color-no-reply: #7c3aed;
+  --color-hover: rgb(0 0 0 / 0.025);
+  --color-surface: #ffffff;
+  --avatar-lightness: 0.6;
+  --color-code-keyword: #c4204f;
+  --color-code-string: #19703f;
+  --color-code-constant: #0550ae;
+  --color-code-function: #6f42c1;
+  --color-code-parameter: #b35900;
+  --color-code-comment: #6b6b6b;
+  --color-code-punctuation: #4d4d4d;
+  --color-diff-added: rgb(31 157 76 / 0.14);
+  --color-diff-removed: rgb(217 48 54 / 0.12);
+  --avatar-chroma: 0.16;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --color-background: #ffffff;
+    --color-foreground: #171717;
+    --color-card: #fafafa;
+    --color-muted: #f2f2f2;
+    --color-muted-foreground: #6b6b6b;
+    --color-border: #e8e8e8;
+    --color-accent: #efefef;
+    --color-destructive: #d93036;
+    --color-mention-bg: #fff6e0;
+    --color-mention-bar: #f5a524;
+    --color-mention-fg: #8a5300;
+    --color-unread: #e5484d;
+    --color-link: #0068d6;
+    --color-online: #1f9d4c;
+    --color-no-reply: #7c3aed;
+    --color-hover: rgb(0 0 0 / 0.025);
+    --color-surface: #ffffff;
+    --avatar-lightness: 0.6;
+    --color-code-keyword: #c4204f;
+    --color-code-string: #19703f;
+    --color-code-constant: #0550ae;
+    --color-code-function: #6f42c1;
+    --color-code-parameter: #b35900;
+    --color-code-comment: #6b6b6b;
+    --color-code-punctuation: #4d4d4d;
+    --color-diff-added: rgb(31 157 76 / 0.14);
+    --color-diff-removed: rgb(217 48 54 / 0.12);
+    --avatar-chroma: 0.16;
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@layer components {
+  .message-text {
+    & > * + * {
+      margin-top: 0.375rem;
+    }
+
+    & ul {
+      list-style: disc;
+      padding-left: 1.25rem;
+    }
+
+    & ol {
+      list-style: decimal;
+      padding-left: 1.25rem;
+    }
+
+    & blockquote {
+      border-left: 3px solid var(--color-border);
+      padding-left: 0.75rem;
+      color: var(--color-muted-foreground);
+    }
+
+    & > strong {
+      display: block;
+    }
+
+    & code {
+      border-radius: 0.25rem;
+      background: var(--color-muted);
+      padding: 0.0625rem 0.25rem;
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+    }
+
+    & pre {
+      overflow-x: auto;
+      border: 1px solid var(--color-border);
+      border-radius: 0.375rem;
+      background: var(--color-muted);
+      padding: 0.5rem 0.75rem;
+      white-space: pre;
+    }
+
+    & pre code[data-wrap] {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    & pre code {
+      background: none;
+      padding: 0;
+    }
+
+    & pre code[data-language="diff"] {
+      display: block;
+      width: max-content;
+      min-width: 100%;
+    }
+
+    & [data-diff] {
+      display: block;
+      margin: 0 -0.75rem;
+      padding: 0 0.75rem;
+    }
+
+    & [data-diff="added"] {
+      background: var(--color-diff-added);
+    }
+
+    & [data-diff="removed"] {
+      background: var(--color-diff-removed);
+    }
+
+    & [data-diff="hunk"] {
+      color: var(--color-muted-foreground);
+    }
+
+    & [data-token="keyword"] {
+      color: var(--color-code-keyword);
+    }
+
+    & [data-token="string"],
+    & [data-token="string-expression"] {
+      color: var(--color-code-string);
+    }
+
+    & [data-token="constant"] {
+      color: var(--color-code-constant);
+    }
+
+    & [data-token="function"],
+    & [data-token="link"] {
+      color: var(--color-code-function);
+    }
+
+    & [data-token="parameter"] {
+      color: var(--color-code-parameter);
+    }
+
+    & [data-token="comment"] {
+      color: var(--color-code-comment);
+      font-style: italic;
+    }
+
+    & [data-token="punctuation"] {
+      color: var(--color-code-punctuation);
+    }
+  }
+
+  /* Wrap code, a Display toggle (#1022): every code block and inline code wraps instead of scrolling sideways. */
+  :root[data-wrap-code] .message-text {
+    & code {
+      overflow-wrap: anywhere;
+    }
+
+    & pre,
+    & pre code {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    & pre code[data-language="diff"] {
+      width: auto;
+    }
+  }
+}

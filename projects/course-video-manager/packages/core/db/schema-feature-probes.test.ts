@@ -1,0 +1,54 @@
+import { join } from "node:path";
+import { sql } from "drizzle-orm";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createBlankDb, type TestDb } from "../test-utils/test-db.js";
+import { SCHEMA_FEATURE_PROBES } from "./schema-feature-probes.js";
+
+const MIGRATIONS_FOLDER = join(import.meta.dirname, "migrations");
+
+/**
+ * The probes are the executable form of the hand-verification checklist for a
+ * hosted Postgres (PlanetScale). The test container cannot prove PlanetScale compatibility
+ * — that run is manual, via `pnpm run db:verify-features` — but it can prove
+ * the probes themselves are right: they must all pass against this repo's own
+ * migrations.
+ */
+describe("schema feature probes", () => {
+  let close: () => Promise<void>;
+  let db: TestDb;
+
+  beforeAll(async () => {
+    ({ close, db } = await createBlankDb());
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  });
+
+  afterAll(async () => {
+    await close();
+  });
+
+  it("fails every probe against a database with none of the features", () => {
+    // Guards the suite against a probe that passes vacuously: a database whose
+    // catalogue query returns nothing must fail, not pass.
+    for (const probe of SCHEMA_FEATURE_PROBES) {
+      expect({ name: probe.name, ...probe.check([]) }).toEqual({
+        name: probe.name,
+        ok: false,
+        detail: expect.any(String),
+      });
+    }
+  });
+
+  for (const probe of SCHEMA_FEATURE_PROBES) {
+    it(`passes: ${probe.name}`, async () => {
+      const result = await db.execute<Record<string, unknown>>(
+        sql.raw(probe.sql)
+      );
+      expect({ name: probe.name, ...probe.check(result.rows) }).toEqual({
+        name: probe.name,
+        ok: true,
+        detail: expect.any(String),
+      });
+    });
+  }
+});

@@ -1,0 +1,33 @@
+{
+  "groups": [
+    { "id": "removeMapsFromObj", "color": "forestgreen" },
+    {
+      "id": "roleBasedAccess",
+      "color": "red"
+    },
+    {
+      "id": "wrapExternalLib",
+      "color": "rebeccapurple"
+    },
+    {
+      "id": "createComponent",
+      "color": "cornflowerblue"
+    },
+    {
+      "id": "apiMappings",
+      "color": "goldenrod"
+    },
+    {
+      "id": "conditionalTypes",
+      "color": "magenta"
+    },
+    {
+      "id": "isValidEmail",
+      "color": "pink"
+    },
+    {
+      "id": "databaseSeeder",
+      "color": "gray"
+    }
+  ]
+}

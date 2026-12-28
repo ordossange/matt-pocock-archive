@@ -1,0 +1,79 @@
+{
+  "name": "ai-hero-cli",
+  "version": "0.13.0",
+  "type": "module",
+  "packageManager": "pnpm@10.15.0",
+  "license": "MIT",
+  "description": "The CLI used to run exercises for the AI Hero course",
+  "bin": {
+    "ai-hero": "dist/bin.js"
+  },
+  "author": "Matt Pocock <team@aihero.dev> (https://aihero.dev)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mattpocock/ai-hero-cli"
+  },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "scripts": {
+    "build": "tsup && pnpm copy-package-json",
+    "build:ts": "tsup",
+    "clean": "rimraf dist/*",
+    "check": "tsgo -p tsconfig.src.json --noEmit",
+    "dev": "vitest",
+    "lint": "eslint \"**/{src,test,examples,scripts,dtslint}/**/*.{ts,mjs}\"",
+    "lint-fix": "pnpm lint --fix",
+    "typecheck": "tsgo -p tsconfig.src.json --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "copy-package-json": "tsx scripts/copy-package-json.ts",
+    "changeset-version": "changeset version && node scripts/version.mjs",
+    "changeset-publish": "pnpm build && changeset publish"
+  },
+  "prettier": {
+    "printWidth": 65,
+    "useTabs": false,
+    "bracketSpacing": true,
+    "tabWidth": 2
+  },
+  "devDependencies": {
+    "@changesets/changelog-github": "^0.5.1",
+    "@changesets/cli": "^2.29.7",
+    "@effect/cli": "latest",
+    "@effect/eslint-plugin": "^0.3.2",
+    "@effect/language-service": "latest",
+    "@effect/platform": "latest",
+    "@effect/platform-node": "latest",
+    "@effect/vitest": "latest",
+    "@eslint/compat": "1.1.1",
+    "@eslint/eslintrc": "3.1.0",
+    "@eslint/js": "9.10.0",
+    "@total-typescript/shoehorn": "^0.1.2",
+    "@types/node": "^22.5.2",
+    "@types/prompts": "^2.4.9",
+    "@typescript-eslint/eslint-plugin": "^8.4.0",
+    "@typescript-eslint/parser": "^8.4.0",
+    "@typescript/native-preview": "7.0.0-dev.20260310.1",
+    "@vitest/coverage-v8": "^3.2.4",
+    "effect": "latest",
+    "eslint": "^9.10.0",
+    "eslint-import-resolver-typescript": "^3.6.3",
+    "eslint-plugin-codegen": "0.28.0",
+    "eslint-plugin-deprecation": "^3.0.0",
+    "eslint-plugin-import": "^2.30.0",
+    "eslint-plugin-simple-import-sort": "^12.1.1",
+    "eslint-plugin-sort-destructure-keys": "^2.0.0",
+    "prompts": "^2.4.2",
+    "tsup": "^8.2.4",
+    "tsx": "^4.19.1",
+    "typescript": "^5.6.2",
+    "vitest": "^3.2.0"
+  },
+  "pnpm": {
+    "patchedDependencies": {
+      "@changesets/get-github-info@0.6.0": "patches/@changesets__get-github-info@0.6.0.patch"
+    }
+  }
+}

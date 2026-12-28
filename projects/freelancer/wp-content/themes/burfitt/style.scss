@@ -1,0 +1,415 @@
+/*
+Theme Name: Start WordPress
+Author: Matt Pocock
+Description: Bootstrap Blog template converted to WordPress
+Version: 0.0.1
+Tags: bootstrap
+*/
+
+/* Variables */
+
+$para-color: #555;
+$heading-color: #333;
+
+$light-background: #ddd;
+$dark-background: rgba(0,0,0,0.7);
+
+/* Breakpoints */
+
+$sm: 768px;
+$md: 992px;
+$lg: 1200px;
+
+/* Presets */
+
+body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Hind', sans-serif;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    color: $heading-color;
+    font-family: 'Comfortaa', serif;
+}
+
+p, a, textarea, input, li, ul {
+    color: $para-color;
+    font-family: 'Hind', sans-serif;
+}
+
+a:visited {
+    color: $para-color;
+}
+
+button {
+    border: none;
+}
+
+button:focus, input[type="submit"]:focus {
+    outline: 0;
+}
+
+hr {
+    margin: 40px 0px;
+    background-color: #999;
+}
+
+/* Layouts */
+
+.show-xs {
+    display: none;
+}
+
+.container {
+
+    width: 94%;
+    margin: auto;
+
+    @media (min-width: $sm) {
+        width: 550px;
+    }
+    @media (min-width: $md) {
+        width: 970px;
+      }
+    @media (min-width: $lg) {
+        width: 1170px;
+      }
+
+    position: relative;
+
+    .col-4, .col-5, .col-6, .col-7, .col-8, .col-10, .col-12 {
+        display: inline-block;
+    }
+
+    .col-4 {
+        width: 32%;
+    }
+
+    .col-5 {
+        width: 41%
+    }
+
+    .col-6 {
+        width: 49%;
+    }
+
+    .col-7 {
+        width: 58%;
+    }
+
+    .col-8 {
+        width: 66%;
+    }
+
+    .col-10 {
+        width: 83%;
+    }
+
+    .col-12 {
+        width: 100%;
+    }
+
+    .align-center {
+        margin: 0 auto;
+        display: block;
+    }
+
+    @media screen and (max-width: $sm) {
+        .hidden-xs {
+            display: none;
+        }
+    
+        .show-xs {
+            display: block;
+        }
+    
+        .col-xs-12 {
+            width: 100%;
+        }
+    }
+
+    @media screen and (max-width: $md) {
+        .hidden-sm {
+            display: none;
+        }
+    
+        .col-sm-12 {
+            width: 100%;
+        }
+    }
+
+}
+
+@media screen and (max-width: $sm) {
+    .hidden-xs {
+        display: none;
+    }
+
+    .show-xs {
+        display: block;
+    }
+
+    .col-xs-12 {
+        width: 100%;
+    }
+}
+
+@media screen and (max-width: $md) {
+    .hidden-sm {
+        display: none;
+    }
+
+    .col-sm-12 {
+        width: 100%;
+    }
+}
+
+.page-heading {
+    margin: 40px 0;
+    margin-bottom: 40px;
+    line-height: 40px;
+    font-size: 30px;
+}
+
+.page-heading__image {
+    width: 100%;
+}
+
+/* Sections */
+
+.main-section {
+    background-color: $light-background;
+    padding-bottom: 40px;
+    padding-top: 40px;
+}
+
+
+/* Title Area */
+
+.title-area {
+
+    padding: 80px 20px;
+    box-sizing: border-box;
+    text-align: center;
+    margin-top: 50px;
+
+    h1 {
+        margin: 0;
+        font-size: 28px;
+        line-height: 40px;
+    }
+    h2 {
+        margin: 0;
+        font-size: 14px;
+        line-height: 20px;
+    }
+
+    img {
+        height: 200px;
+        width: 200px;
+        border-radius: 120px;
+        margin-bottom: 10px;
+        transition: opacity 0.5s;
+        cursor: pointer;
+    }
+
+    img:hover {
+        opacity: 0.6;
+    }
+}
+
+/* Nav Bar */
+
+.nav-bar {
+    text-align: center;
+    padding-top: 10px;
+    position: fixed;
+    z-index: 99;
+    width: 100%;
+    background-color: white;
+
+    a {
+        font-size: 14px;
+        line-height: 30px;
+        margin: 0;
+        padding: 0 23px;
+        text-decoration: none;
+        text-transform: uppercase;
+        display: inline-block;
+        transition: opacity 0.2s;
+    }
+
+    ul {
+        margin: 0;
+        padding: 0;
+    }
+    
+    li {
+        list-style: none;
+        display: inline-block;
+    }
+
+    a:hover {
+        opacity: 0.5;
+    }
+}
+
+/* Skills Area */
+
+.skills-area__container {
+
+    .skills-area__skill {
+        box-sizing: border-box;
+        padding: 20px;
+        vertical-align: top;
+        width: 33%;
+
+        img {
+            width: 100%;
+            transition: opacity 0.3s;
+            cursor: pointer;
+        }
+
+        img:hover {
+            opacity: 0.5;
+        }
+
+
+        .skills-area__link {
+            background-color: #666;
+            color: white;
+            text-decoration: none;
+            text-transform: uppercase;
+            padding: 10px 15px;
+            display: inline-block;
+            font-size: 12px;
+            line-height: 20px;
+            transition: opacity 0.2s;
+        }
+
+        .skills-area__link:hover {
+            opacity: 0.6;
+        }
+    }
+
+    h1 {
+        text-align: center;
+        margin: 0;
+        font-size: 28px;
+        line-height: 40px;
+    }
+
+
+}
+
+/* Big Image Area */
+
+.big-image-area__container {
+    box-sizing: border-box;
+    padding: 20px;
+    position: relative;
+
+    .big-image-area__floater {
+        position: absolute;
+        top: 50%;
+        right: 0;
+        transform: translateY(-50%);
+        padding: 20px;
+        background-color: $dark-background;
+        
+        h1, p, a {
+            color: white;
+        }
+
+        h1 {
+            margin-top: 0;
+        }
+
+        a {
+            border: 1px solid white;
+            text-decoration: none;
+            text-transform: uppercase;
+            padding: 10px 15px;
+            display: inline-block;
+            font-size: 12px;
+            line-height: 20px;
+            transition: opacity 0.1s;
+        }
+
+        a:hover {
+            opacity: 0.6;
+        }
+    }
+}
+
+.big-image-area__image {
+    width: 160%;
+}
+
+/* Social Links */
+
+.social-links__container {
+    text-align: center;
+    i {
+        font-size: 30px;
+        margin: 0px 5px;
+        transition: opacity 0.2s;
+    }
+    i:hover {
+        opacity: 0.6;
+    }
+}
+
+/* Contact Form */
+
+.contact-form {
+    box-sizing: border-box;
+    padding: 20px;
+    background-color: $dark-background;
+    
+    h1, p {
+        color: white;
+        text-align: center;
+    }
+}
+
+.contact-form__box {
+    box-sizing: border-box;
+    padding: 10px 20px;
+
+    input[type="text"], textarea {
+        width: 100%;
+    }
+
+    textarea {
+        min-height: 60px;
+        resize: vertical;
+    }
+
+    h4 {
+        color: white;
+        margin: 0;
+        font-weight: 300;
+        font-size: 10px;
+        line-height: 20px;
+    }
+
+    input[type="submit"] {
+        border: 1px solid white;
+        text-decoration: none;
+        text-transform: uppercase;
+        padding: 10px 15px;
+        display: inline-block;
+        font-size: 12px;
+        line-height: 20px;
+        transition: opacity 0.1s;
+        background: none;
+        color: white;
+        cursor: pointer;
+    }
+
+    input[type="submit"]:hover {
+        opacity: 0.6;
+    }
+}

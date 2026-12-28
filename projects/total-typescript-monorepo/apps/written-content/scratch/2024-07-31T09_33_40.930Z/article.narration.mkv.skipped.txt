@@ -1,0 +1,1 @@
+Skipped oversized file (21870219 bytes): total-typescript-monorepo-main/apps/written-content/scratch/2024-07-31T09:33:40.930Z/article.narration.mkv

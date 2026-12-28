@@ -1,0 +1,28 @@
+word: against
+translation:
+  - AH
+  - G
+  - EH
+  - 'N'
+  - S
+  - T
+availableAccents:
+  - general-american
+  - irish
+  - rp
+  - liverpool
+recordings:
+  - accent: general-american
+    src: general-american/against.webm
+  - accent: irish
+    src: irish/against.webm
+  - accent: rp
+    src: rp/against.webm
+  - accent: liverpool
+    src: liverpool/against.webm
+relatedWords:
+  - again
+  - forget
+  - once
+  - admit
+  - one

@@ -1,0 +1,401 @@
+import { isTodoLesson } from "@cvm/core/lib/authoring-status";
+import { AddVideoModal } from "@/components/add-video-modal";
+import { EditLessonDescriptionModal } from "@/components/edit-lesson-description-modal";
+import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { PrioritySelector } from "@/components/priority-selector";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
+import {
+  LessonTitleEditor,
+  buildLessonNavigateTo,
+  useLessonTitleEditor,
+} from "./lesson-title-editor";
+import { LessonContextMenuContent } from "./lesson-context-menu";
+import { LessonDescriptionField } from "./lesson-description-field";
+import { LessonVideoList } from "./lesson-video-list";
+import { useCourseViewVisibility } from "./course-view-visibility";
+import { courseViewReducer } from "@/features/course-view/course-view-reducer";
+import type { CourseEditorEvent } from "@/services/course-editor-service";
+import { VideoThumbnailGrid } from "./video-thumbnail-grid";
+import {
+  type LoaderData,
+  type Section,
+  type Lesson,
+} from "./course-view-types";
+import { useSortableLesson } from "@/packages/lesson-reorder/sortable";
+import {
+  AlertTriangle,
+  Code,
+  GripVertical,
+  MessageCircle,
+  Play,
+} from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { lessonWarningLabel } from "./lesson-warning-labels";
+import { Suspense, use, useCallback } from "react";
+import { useNavigate, useFetcher } from "react-router";
+
+function LessonFsModals({
+  lesson,
+  lessonFsMaps,
+  addVideoToLessonId,
+  dispatch,
+}: {
+  lesson: Lesson;
+  lessonFsMaps: LoaderData["lessonFsMaps"];
+  addVideoToLessonId: string | null;
+  dispatch: (action: courseViewReducer.Action) => void;
+}) {
+  const fsMaps = use(lessonFsMaps);
+  return (
+    <>
+      <AddVideoModal
+        lessonId={lesson.id}
+        videoCount={lesson.videos.length}
+        hasExplainerFolder={fsMaps.hasExplainerFolderMap[lesson.id] ?? false}
+        open={addVideoToLessonId === lesson.id}
+        onOpenChange={(open) => {
+          dispatch({
+            type: "set-add-video-to-lesson-id",
+            lessonId: open ? lesson.id : null,
+          });
+        }}
+      />
+    </>
+  );
+}
+
+export function SortableLessonItem({
+  courseId,
+  lesson,
+  lessonIndex,
+  section,
+  data,
+  navigate,
+  addVideoToLessonId,
+  editDescriptionLessonId,
+  dispatch,
+  submitEvent,
+  startExportUpload,
+  revealVideoFetcher,
+  submitDeleteVideo,
+  allSections,
+  hideAnchor,
+  compact = false,
+  isSelected,
+  isBulkDragPeer,
+}: {
+  courseId: string;
+  lesson: Lesson;
+  lessonIndex: number;
+  section: Section;
+  data: LoaderData;
+  navigate: ReturnType<typeof useNavigate>;
+  addVideoToLessonId: string | null;
+  editDescriptionLessonId: string | null;
+  dispatch: (action: courseViewReducer.Action) => void;
+  submitEvent: (event: CourseEditorEvent) => void;
+  startExportUpload: (videoId: string, path: string) => void;
+  revealVideoFetcher: ReturnType<typeof useFetcher>;
+  submitDeleteVideo: (videoId: string) => void;
+  allSections: { id: string; path: string }[];
+  hideAnchor?: boolean;
+  compact?: boolean;
+  isSelected?: boolean;
+  isBulkDragPeer?: boolean;
+}) {
+  const { setNodeRef, style, gripProps } = useSortableLesson({
+    lessonId: lesson.id,
+    sectionId: section.id,
+    isBulkDragPeer,
+  });
+
+  const isReadOnly = !data.isDraft;
+  const { effective: visibility } = useCourseViewVisibility();
+
+  const currentDescription = lesson.description ?? "";
+
+  const {
+    editingTitle,
+    titleValue,
+    setTitleValue,
+    setEditingTitle,
+    saveTitle,
+    startEditingTitle,
+  } = useLessonTitleEditor({ lesson, submitEvent });
+
+  const currentIcon = (lesson.icon ?? "watch") as
+    "watch" | "code" | "discussion";
+  const currentPriority = (lesson.priority ?? 2) as 1 | 2 | 3;
+
+  const handleIconCycle = useCallback(() => {
+    const nextIcon =
+      currentIcon === "watch"
+        ? "code"
+        : currentIcon === "code"
+          ? "discussion"
+          : "watch";
+    submitEvent({
+      type: "update-lesson-icon",
+      lessonId: lesson.id,
+      expectedRev: lesson.rev,
+      icon: nextIcon,
+    });
+  }, [currentIcon, lesson.id, lesson.rev, submitEvent]);
+
+  const handlePrioritySelect = useCallback(
+    (priority: 1 | 2 | 3) => {
+      submitEvent({
+        type: "update-lesson-priority",
+        lessonId: lesson.id,
+        expectedRev: lesson.rev,
+        priority,
+      });
+    },
+    [lesson.id, lesson.rev, submitEvent]
+  );
+
+  const handleRowClick = useCallback(
+    (e: React.MouseEvent) => {
+      if (isReadOnly) return;
+      e.stopPropagation();
+      if (e.metaKey || e.ctrlKey) {
+        dispatch({
+          type: "toggle-lesson-selection",
+          lessonId: lesson.id,
+          sectionId: section.id,
+        });
+      } else {
+        dispatch({
+          type: "select-lesson-only",
+          lessonId: lesson.id,
+          sectionId: section.id,
+        });
+      }
+    },
+    [isReadOnly, lesson.id, section.id, dispatch]
+  );
+
+  const saveDescription = useCallback(
+    (value: string) => {
+      if (value !== currentDescription) {
+        submitEvent({
+          type: "update-lesson-description",
+          lessonId: lesson.id,
+          expectedRev: lesson.rev,
+          description: value,
+        });
+      }
+    },
+    [currentDescription, lesson.id, lesson.rev, submitEvent]
+  );
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      {!hideAnchor && <a id={lesson.id} />}
+      {lessonIndex > 0 && !compact && <Separator className="my-1" />}
+      <div
+        className={cn(
+          "rounded-md px-2 group transition-shadow",
+          compact ? "py-1" : "py-2",
+          isSelected && "bg-primary/10 ring-1 ring-primary/20"
+        )}
+      >
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <div onClick={handleRowClick}>
+              <div className="flex items-center gap-2 mb-1.5 cursor-context-menu hover:bg-muted/50 rounded px-1 py-0.5 transition-colors">
+                {!isReadOnly && (
+                  <button
+                    className="cursor-grab active:cursor-grabbing p-0.5 -ml-1 touch-none flex items-center justify-center"
+                    {...gripProps}
+                  >
+                    <GripVertical className="w-3.5 h-3.5 text-muted-foreground" />
+                  </button>
+                )}
+                {visibility.lessonTypes && (
+                  <button
+                    className={cn(
+                      "flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center transition-colors",
+                      currentIcon === "code"
+                        ? "bg-yellow-500/20 text-yellow-600"
+                        : currentIcon === "discussion"
+                          ? "bg-green-500/20 text-green-600"
+                          : "bg-purple-500/20 text-purple-600"
+                    )}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!isReadOnly) handleIconCycle();
+                    }}
+                    title={
+                      currentIcon === "code"
+                        ? isReadOnly
+                          ? "Interactive"
+                          : "Interactive (click to change)"
+                        : currentIcon === "discussion"
+                          ? isReadOnly
+                            ? "Discussion"
+                            : "Discussion (click to change)"
+                          : isReadOnly
+                            ? "Watch"
+                            : "Watch (click to change)"
+                    }
+                  >
+                    {currentIcon === "code" ? (
+                      <Code className="w-3 h-3" />
+                    ) : currentIcon === "discussion" ? (
+                      <MessageCircle className="w-3 h-3" />
+                    ) : (
+                      <Play className="w-3 h-3" />
+                    )}
+                  </button>
+                )}
+                <LessonTitleEditor
+                  lesson={lesson}
+                  isReadOnly={isReadOnly}
+                  editingTitle={editingTitle}
+                  titleValue={titleValue}
+                  onTitleValueChange={setTitleValue}
+                  onCancel={() => setEditingTitle(false)}
+                  onSave={saveTitle}
+                  onStartEditing={startEditingTitle}
+                  navigateTo={buildLessonNavigateTo({
+                    compact,
+                    courseId: data.selectedCourse?.id,
+                    sectionId: section.id,
+                    lessonId: lesson.id,
+                  })}
+                />
+                {visibility.lessonPriorities && (
+                  <PrioritySelector
+                    priority={currentPriority}
+                    onSelect={handlePrioritySelect}
+                    readOnly={isReadOnly}
+                  />
+                )}
+                {visibility.todoMarkers && isTodoLesson(lesson) && (
+                  <button
+                    className="text-[10px] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded bg-foreground text-background hover:opacity-80 transition-opacity shrink-0"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      submitEvent({
+                        type: "set-lesson-authoring-status",
+                        lessonId: lesson.id,
+                        expectedRev: lesson.rev,
+                        status: "done",
+                      });
+                    }}
+                  >
+                    todo
+                  </button>
+                )}
+                {!isReadOnly &&
+                  lesson.lessonWarnings &&
+                  lesson.lessonWarnings.length > 0 && (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="inline-flex items-center rounded-sm bg-amber-500/15 p-0.5 text-amber-600 dark:text-amber-400 shrink-0">
+                            <AlertTriangle className="w-3 h-3" />
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {lessonWarningLabel(lesson.lessonWarnings)}
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  )}
+              </div>
+              {visibility.lessonDescriptions && (
+                <LessonDescriptionField
+                  description={currentDescription}
+                  isReadOnly={isReadOnly}
+                  compact={compact}
+                  onSave={saveDescription}
+                />
+              )}
+            </div>
+          </ContextMenuTrigger>
+          <LessonContextMenuContent
+            courseId={courseId}
+            lesson={lesson}
+            section={section}
+            isReadOnly={isReadOnly}
+            compact={compact}
+            navigate={navigate}
+            allSections={allSections}
+            dispatch={dispatch}
+            submitEvent={submitEvent}
+            startEditingTitle={startEditingTitle}
+            startEditingDescription={() =>
+              dispatch({
+                type: "set-edit-description-lesson-id",
+                lessonId: lesson.id,
+              })
+            }
+          />
+        </ContextMenu>
+        <Suspense>
+          <LessonFsModals
+            lesson={lesson}
+            lessonFsMaps={data.lessonFsMaps}
+            addVideoToLessonId={addVideoToLessonId}
+            dispatch={dispatch}
+          />
+        </Suspense>
+        {!compact && visibility.videos && (
+          <div className="ml-5 mt-3">
+            <VideoThumbnailGrid
+              videos={lesson.videos}
+              section={section}
+              lesson={lesson}
+              data={data}
+              dispatch={dispatch}
+              startExportUpload={startExportUpload}
+              revealVideoFetcher={revealVideoFetcher}
+              submitDeleteVideo={submitDeleteVideo}
+            />
+          </div>
+        )}
+        {compact && visibility.videos && (
+          <LessonVideoList
+            lesson={lesson}
+            isReadOnly={isReadOnly}
+            section={section}
+            data={data}
+            dispatch={dispatch}
+            startExportUpload={startExportUpload}
+            revealVideoFetcher={revealVideoFetcher}
+            submitDeleteVideo={submitDeleteVideo}
+          />
+        )}
+        <EditLessonDescriptionModal
+          lessonTitle={lesson.title || lesson.path}
+          currentDescription={currentDescription}
+          open={editDescriptionLessonId === lesson.id}
+          onOpenChange={(open) => {
+            dispatch({
+              type: "set-edit-description-lesson-id",
+              lessonId: open ? lesson.id : null,
+            });
+          }}
+          onSave={(description) => {
+            if (description !== currentDescription) {
+              submitEvent({
+                type: "update-lesson-description",
+                lessonId: lesson.id,
+                expectedRev: lesson.rev,
+                description,
+              });
+            }
+          }}
+        />
+      </div>
+    </div>
+  );
+}

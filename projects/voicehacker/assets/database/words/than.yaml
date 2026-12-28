@@ -1,0 +1,28 @@
+word: than
+translation:
+  - DH
+  - AE
+  - 'N'
+availableAccents:
+  - general-american
+  - irish
+  - rp
+  - liverpool
+  - cockney
+recordings:
+  - accent: general-american
+    src: general-american/than.webm
+  - accent: irish
+    src: irish/than.webm
+  - accent: rp
+    src: rp/than.webm
+  - accent: liverpool
+    src: liverpool/than.webm
+  - accent: cockney
+    src: cockney/than.webm
+relatedWords:
+  - once
+  - against
+  - as
+  - behind
+  - this

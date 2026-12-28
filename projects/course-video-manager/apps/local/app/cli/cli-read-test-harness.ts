@@ -1,0 +1,241 @@
+import { Effect, Layer } from "effect";
+import type { TestDb } from "@/test-utils/test-db";
+import * as schema from "@/db/schema";
+import { buildProgram } from "@/cli/main";
+import { makeTestCliOutput } from "@/cli/output";
+import type { RemoteServices } from "./rpc-layer";
+import { buildRemoteLayer } from "./cli-remote-test-harness";
+import { toDate } from "@/packages/clock";
+
+export interface RunResult {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly exitCode: number;
+}
+
+export type ReadLayer = Layer.Layer<RemoteServices>;
+
+/**
+ * Mirrors ./layer.ts exactly: every verb group over HTTP, nothing in-process.
+ * The only difference is where the deployed app's database comes from.
+ */
+export const buildReadLayer = (db: TestDb): ReadLayer => buildRemoteLayer(db);
+
+export const makeReadRun =
+  (layer: ReadLayer) =>
+  async (argv: ReadonlyArray<string>): Promise<RunResult> => {
+    const out = makeTestCliOutput();
+    const exitCode = await Effect.runPromise(
+      buildProgram(argv).pipe(Effect.provide(out.layer), Effect.provide(layer))
+    );
+    return { stdout: out.stdout(), stderr: out.stderr(), exitCode };
+  };
+
+export const ndjson = (stdout: string): unknown[] =>
+  stdout
+    .split("\n")
+    .filter((line) => line.length > 0)
+    .map((line) => JSON.parse(line));
+
+export interface ReadSeed {
+  courseAId: string;
+  courseBArchivedId: string;
+  draftId: string;
+  publishedCommitId: string;
+  draftSectionId: string;
+  oldSectionId: string;
+  lessonId: string;
+  lessonVideoId: string;
+  clip1Id: string;
+  clip2Id: string;
+  archivedClipId: string;
+  archivedLessonId: string;
+  archivedSectionId: string;
+  archivedLessonVideoId: string;
+  standaloneActiveId: string;
+  standaloneArchivedId: string;
+  pitchActiveId: string;
+  pitchArchivedId: string;
+}
+
+export const seedRead = async (db: TestDb): Promise<ReadSeed> => {
+  const [courseA] = await db
+    .insert(schema.courses)
+    .values({ name: "Alpha", slug: "alpha" })
+    .returning();
+  const [courseB] = await db
+    .insert(schema.courses)
+    .values({
+      name: "Beta",
+      slug: "beta",
+      archived: true,
+    })
+    .returning();
+
+  const [publishedCommit] = await db
+    .insert(schema.commits)
+    .values({
+      repoId: courseA!.id,
+      name: "v1.0.0",
+      description: "first publish",
+      commitState: "published",
+      createdAt: toDate("2020-01-01T00:00:00Z"),
+    })
+    .returning();
+  const [draft] = await db
+    .insert(schema.commits)
+    .values({
+      repoId: courseA!.id,
+      name: "",
+      createdAt: toDate("2024-01-01T00:00:00Z"),
+    })
+    .returning();
+
+  const [oldSection] = await db
+    .insert(schema.sections)
+    .values({ commitId: publishedCommit!.id, title: "00-old", order: 1 })
+    .returning();
+
+  const [draftSection] = await db
+    .insert(schema.sections)
+    .values({ commitId: draft!.id, title: "01-intro", order: 1 })
+    .returning();
+
+  const [lesson] = await db
+    .insert(schema.lessons)
+    .values({
+      sectionId: draftSection!.id,
+      title: "Welcome",
+      order: 1,
+      authoringStatus: "done",
+    })
+    .returning();
+
+  const [lessonVideo] = await db
+    .insert(schema.videos)
+    .values({
+      lessonId: lesson!.id,
+      title: "intro.mp4",
+      originalFootagePath: "footage.mp4",
+      // A Body, so the Lesson SHIPS: a null body is a hard gap, which withholds
+      // the whole Lesson from every publish roster (ADR 0029, mattpocock/personal-wiki#1007). The absent
+      // `description` is left absent on purpose — it is the one gap a shipping
+      // Video can still have, and several tests read it as their blocker.
+      body: "Intro body",
+    })
+    .returning();
+
+  const [clip1] = await db
+    .insert(schema.clips)
+    .values({
+      videoId: lessonVideo!.id,
+      videoFilename: "a.mp4",
+      sourceStartTime: 0,
+      sourceEndTime: 10,
+      order: "0001",
+      text: "hello",
+    })
+    .returning();
+  const [clip2] = await db
+    .insert(schema.clips)
+    .values({
+      videoId: lessonVideo!.id,
+      videoFilename: "b.mp4",
+      sourceStartTime: 10,
+      sourceEndTime: 20,
+      order: "0003",
+      text: "world",
+    })
+    .returning();
+  const [archivedClip] = await db
+    .insert(schema.clips)
+    .values({
+      videoId: lessonVideo!.id,
+      videoFilename: "c.mp4",
+      sourceStartTime: 20,
+      sourceEndTime: 30,
+      order: "0004",
+      text: "deleted",
+      archived: true,
+    })
+    .returning();
+  await db.insert(schema.chapters).values({
+    videoId: lessonVideo!.id,
+    name: "Chapter One",
+    order: "0002",
+  });
+
+  const [archivedLesson] = await db
+    .insert(schema.lessons)
+    .values({
+      sectionId: draftSection!.id,
+      title: "Deleted lesson",
+      order: 2,
+      authoringStatus: "done",
+      archived: true,
+    })
+    .returning();
+
+  const [archivedSection] = await db
+    .insert(schema.sections)
+    .values({
+      commitId: draft!.id,
+      title: "99-deleted",
+      order: 99,
+      archivedAt: toDate("2024-02-01T00:00:00Z"),
+    })
+    .returning();
+
+  const [archivedLessonVideo] = await db
+    .insert(schema.videos)
+    .values({
+      lessonId: lesson!.id,
+      title: "deleted.mp4",
+      originalFootagePath: "footage.mp4",
+      archived: true,
+    })
+    .returning();
+
+  const [standaloneActive] = await db
+    .insert(schema.videos)
+    .values({ title: "standalone-active.mp4", originalFootagePath: "f.mp4" })
+    .returning();
+  const [standaloneArchived] = await db
+    .insert(schema.videos)
+    .values({
+      title: "standalone-archived.mp4",
+      originalFootagePath: "f.mp4",
+      archived: true,
+    })
+    .returning();
+
+  const [pitchActive] = await db
+    .insert(schema.pitches)
+    .values({ title: "Active pitch" })
+    .returning();
+  const [pitchArchived] = await db
+    .insert(schema.pitches)
+    .values({ title: "Archived pitch", archived: true })
+    .returning();
+
+  return {
+    courseAId: courseA!.id,
+    courseBArchivedId: courseB!.id,
+    draftId: draft!.id,
+    publishedCommitId: publishedCommit!.id,
+    draftSectionId: draftSection!.id,
+    oldSectionId: oldSection!.id,
+    lessonId: lesson!.id,
+    lessonVideoId: lessonVideo!.id,
+    clip1Id: clip1!.id,
+    clip2Id: clip2!.id,
+    archivedClipId: archivedClip!.id,
+    archivedLessonId: archivedLesson!.id,
+    archivedSectionId: archivedSection!.id,
+    archivedLessonVideoId: archivedLessonVideo!.id,
+    standaloneActiveId: standaloneActive!.id,
+    standaloneArchivedId: standaloneArchived!.id,
+    pitchActiveId: pitchActive!.id,
+    pitchArchivedId: pitchArchived!.id,
+  };
+};

@@ -1,0 +1,57 @@
+{
+  "name": "ai-hero-cli",
+  "version": "0.0.5",
+  "bin": {
+    "ai-hero": "./dist/bin.js"
+  },
+  "description": "A CLI for AI Hero",
+  "keywords": [
+    "ai",
+    "hero",
+    "cli"
+  ],
+  "homepage": "https://github.com/mattpocock/ai-hero-cli",
+  "bugs": {
+    "url": "https://github.com/mattpocock/ai-hero-cli/issues"
+  },
+  "author": "Matt Pocock <team@aihero.dev> (https://aihero.dev)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mattpocock/ai-hero-cli.git"
+  },
+  "license": "MIT",
+  "files": [
+    "dist",
+    "docs",
+    "prompts"
+  ],
+  "type": "module",
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.2",
+    "@changesets/cli": "^2.29.4",
+    "@types/node": "^24.0.3",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4"
+  },
+  "scripts": {
+    "dev": "node --no-warnings --experimental-strip-types src/bin.ts",
+    "ci": "npm run build && npm run check-format",
+    "build": "tsc",
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "check-format": "prettier --check .",
+    "local-release": "npm run ci && changeset version && changeset publish"
+  },
+  "packageManager": "pnpm@9.12.3+sha512.cce0f9de9c5a7c95bef944169cc5dfe8741abfb145078c0d508b868056848a87c81e626246cb60967cbd7fd29a6c062ef73ff840d96b3c86c40ac92cf4a813ee",
+  "dependencies": {
+    "@ai-sdk/anthropic": "^1.2.12",
+    "@ai-sdk/google": "^1.2.19",
+    "@ai-sdk/openai": "^1.3.22",
+    "@clack/prompts": "^0.11.0",
+    "@zod/mini": "4.0.0-beta.0",
+    "ai": "^4.3.16",
+    "commander": "^14.0.0",
+    "jsonc-parser": "^3.3.1"
+  }
+}

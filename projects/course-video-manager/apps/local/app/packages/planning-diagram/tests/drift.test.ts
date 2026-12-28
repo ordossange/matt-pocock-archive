@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import {
+  computeDrift,
+  type CanvasFacts,
+} from "@/packages/planning-diagram/drift";
+import type { PlanningState } from "@/packages/planning-diagram/store";
+
+const store: PlanningState = {
+  sections: [{ id: "s1", title: "Basics" }],
+  lessons: [
+    { id: "lesson-s1", sectionId: "s1", title: "Reading types" },
+    { id: "lesson-s1-b", sectionId: "s1", title: "Writing types" },
+  ],
+  goals: [
+    {
+      id: "a",
+      lessonId: "lesson-s1",
+      sectionId: "s1",
+      title: "Read a type",
+      priority: 2,
+    },
+    {
+      id: "b",
+      lessonId: "lesson-s1",
+      sectionId: "s1",
+      title: "Write a type",
+      priority: 2,
+    },
+    {
+      id: "c",
+      lessonId: "lesson-s1",
+      sectionId: "s1",
+      title: "Infer a type",
+      priority: 2,
+    },
+  ],
+  dependencies: [{ prerequisiteId: "a", dependentId: "b" }],
+};
+
+const box = (goalId: string, seenTitle?: string) => ({
+  shapeId: `shape:${goalId}`,
+  goalId,
+  seenTitle:
+    seenTitle ?? store.goals.find((g) => g.id === goalId)?.title ?? goalId,
+});
+
+const lessonBox = (lessonId: string) => ({
+  shapeId: `shape:${lessonId}`,
+  lessonId,
+});
+
+const inSync: CanvasFacts = {
+  boxes: [box("a"), box("b"), box("c")],
+  lessonBoxes: [lessonBox("lesson-s1"), lessonBox("lesson-s1-b")],
+  arrows: [{ arrowId: "shape:ab", prerequisiteId: "a", dependentId: "b" }],
+};
+
+const goalsOnly = (
+  boxes: CanvasFacts["boxes"],
+  arrows: CanvasFacts["arrows"] = []
+): CanvasFacts => ({ boxes, lessonBoxes: inSync.lessonBoxes, arrows });
+
+describe("computeDrift", () => {
+  it("reports nothing when the canvas and the store agree", () => {
+    expect(computeDrift(inSync, store)).toEqual({
+      unplacedGoals: [],
+      deletedGoalBoxes: [],
+      renamedBoxes: [],
+      unplacedLessons: [],
+      deletedLessonBoxes: [],
+    });
+  });
+
+  it("puts goals with no box in the tray, in the store's order", () => {
+    const drift = computeDrift(goalsOnly([box("b")]), store);
+
+    expect(drift.unplacedGoals.map((g) => g.id)).toEqual(["a", "c"]);
+  });
+
+  it("marks a box whose goal was deleted", () => {
+    const drift = computeDrift(
+      goalsOnly(
+        [box("a"), box("b"), box("gone")],
+        [
+          { arrowId: "shape:ab", prerequisiteId: "a", dependentId: "b" },
+          { arrowId: "shape:bx", prerequisiteId: "b", dependentId: "gone" },
+        ]
+      ),
+      store
+    );
+
+    expect(drift.deletedGoalBoxes).toEqual([
+      { shapeId: "shape:gone", goalId: "gone" },
+    ]);
+  });
+
+  it("flags a box whose goal was renamed elsewhere until the new title is seen", () => {
+    const renamed = {
+      ...store,
+      goals: store.goals.map((g) =>
+        g.id === "c" ? { ...g, title: "Infer a generic" } : g
+      ),
+    };
+
+    expect(computeDrift(inSync, renamed).renamedBoxes).toEqual([
+      {
+        shapeId: "shape:c",
+        goalId: "c",
+        title: "Infer a generic",
+        seenTitle: "Infer a type",
+      },
+    ]);
+    const seen = {
+      ...inSync,
+      boxes: [box("a"), box("b"), box("c", "Infer a generic")],
+    };
+    expect(computeDrift(seen, renamed).renamedBoxes).toEqual([]);
+  });
+
+  describe("Lesson boxes", () => {
+    it("lists Lessons with no box, in the store's order", () => {
+      const drift = computeDrift(
+        { ...inSync, lessonBoxes: [lessonBox("lesson-s1-b")] },
+        store
+      );
+
+      expect(drift.unplacedLessons).toEqual([
+        { id: "lesson-s1", sectionId: "s1", title: "Reading types" },
+      ]);
+    });
+
+    it("marks a box whose Lesson is gone (archived) as deleted", () => {
+      const archived = {
+        ...store,
+        lessons: store.lessons.filter((l) => l.id !== "lesson-s1-b"),
+      };
+
+      expect(computeDrift(inSync, archived).deletedLessonBoxes).toEqual([
+        { shapeId: "shape:lesson-s1-b", lessonId: "lesson-s1-b" },
+      ]);
+    });
+  });
+});

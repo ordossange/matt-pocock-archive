@@ -1,0 +1,30 @@
+name: irish
+displayName: Irish
+sounds:
+  - AE
+  - L
+  - AH
+  - DH
+  - TH
+  - EY
+  - OW
+  - OY
+  - AY
+wordsToRecord:
+  - accept
+  - voice
+  - brush
+  - drop
+  - foot
+  - approach
+  - enjoy
+  - band
+  - table
+  - year
+  - ago
+  - catch
+  - jacket
+  - been
+  - still
+  - very
+  - 'yes'

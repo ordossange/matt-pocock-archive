@@ -1,0 +1,109 @@
+import { Button } from "@/components/ui/button";
+import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { EntityMenuContent } from "@/features/action-menu/action-menu";
+import { cn } from "@/lib/utils";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  VideoIcon,
+  SendIcon,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
+import { returnToVideoUrl } from "@/lib/new-short";
+import { useEditorVideoMenuRef } from "../editor-video-menu";
+
+export const EditorCompactHeader = (props: {
+  backButtonUrl: string;
+  breadcrumb: string;
+  nextVideoId: string | null;
+  previousVideoId: string | null;
+  showTabSwitcher: boolean;
+  videoId: string;
+  lessonId: string | null;
+  controls?: ReactNode;
+}) => {
+  const videoMenu = useEditorVideoMenuRef();
+  // A Short made with the editor's New Short goes back to its Video.
+  const [searchParams] = useSearchParams();
+  const backUrl = returnToVideoUrl(searchParams) ?? props.backButtonUrl;
+  // Re-renders as the menu opens, so it reads the latest published groups.
+  const [, setIsMenuOpen] = useState(false);
+  const tabs = [
+    { id: "edit", label: "Video", path: "edit", icon: VideoIcon },
+    {
+      id: "post",
+      label: "Post",
+      path: props.lessonId ? "lesson" : "post",
+      icon: SendIcon,
+    },
+  ];
+
+  return (
+    <div className="flex items-center gap-2 px-1 shrink-0">
+      <Button variant="ghost" size="icon" className="size-8" asChild>
+        <Link to={backUrl}>
+          <ChevronLeftIcon className="size-5" />
+        </Link>
+      </Button>
+
+      {/* Right-click the breadcrumb for this Video's menu: the same groups
+          as the Actions dropdown, read as the menu opens. */}
+      <ContextMenu onOpenChange={setIsMenuOpen}>
+        <ContextMenuTrigger asChild>
+          <span className="text-sm text-muted-foreground truncate min-w-0 cursor-context-menu">
+            {props.breadcrumb}
+          </span>
+        </ContextMenuTrigger>
+        <EntityMenuContent
+          menu="context"
+          entity={{ type: "video", id: props.videoId }}
+          groups={videoMenu?.current ?? {}}
+        />
+      </ContextMenu>
+
+      <div className="flex-1" />
+
+      {props.controls}
+
+      {props.showTabSwitcher && (
+        <div className="flex gap-1">
+          {tabs.map((tab) => (
+            <Link
+              key={tab.id}
+              to={`/videos/${props.videoId}/${tab.path}`}
+              className={cn(
+                "px-2 py-1 text-xs font-medium rounded transition-colors flex items-center gap-1",
+                tab.id === "edit"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <tab.icon className="size-3.5" />
+              {tab.label}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <div className="flex items-center gap-1">
+        {props.previousVideoId && (
+          <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
+            <Link to={`/videos/${props.previousVideoId}/edit`}>
+              <ChevronLeftIcon className="size-3.5 mr-0.5" />
+              Prev
+            </Link>
+          </Button>
+        )}
+        {props.nextVideoId && (
+          <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
+            <Link to={`/videos/${props.nextVideoId}/edit`}>
+              Next
+              <ChevronRightIcon className="size-3.5 ml-0.5" />
+            </Link>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+};

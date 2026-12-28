@@ -1,0 +1,12 @@
+fragment userInfo on User {
+  id
+  name
+  avatarUrl
+  posts {
+    id
+    name
+    published
+    wysiwygText
+    slug
+  }
+}

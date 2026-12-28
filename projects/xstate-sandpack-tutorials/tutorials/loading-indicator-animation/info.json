@@ -1,0 +1,10 @@
+{
+  "title": "Loading Indicator Animation",
+  "active": "machine.ts",
+  "hidden": ["App.tsx"],
+  "looms": {
+    "intro": "34d709d2ed8e4d628ebba34ad3b46883",
+    "solution": "6e04051e2f6b467782f2644fdb874a1b"
+  },
+  "score": 50
+}

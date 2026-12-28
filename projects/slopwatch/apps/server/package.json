@@ -1,0 +1,14 @@
+{
+  "name": "@slopwatch/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run src/index.ts",
+    "typecheck": "tsgo --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@slopwatch/events": "workspace:*"
+  }
+}

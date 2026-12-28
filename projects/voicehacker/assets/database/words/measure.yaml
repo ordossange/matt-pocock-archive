@@ -1,0 +1,20 @@
+word: measure
+translation:
+  - M
+  - EH
+  - ZH
+  - ER
+availableAccents:
+  - general-american
+  - irish
+recordings:
+  - accent: general-american
+    src: general-american/measure.webm
+  - accent: irish
+    src: irish/measure.webm
+relatedWords:
+  - treasure
+  - forget
+  - empty
+  - anything
+  - against

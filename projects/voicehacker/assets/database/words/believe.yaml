@@ -1,0 +1,30 @@
+word: believe
+translation:
+  - B
+  - IH
+  - L
+  - IY
+  - V
+availableAccents:
+  - general-american
+  - irish
+  - rp
+  - liverpool
+  - cockney
+recordings:
+  - accent: general-american
+    src: general-american/believe.webm
+  - accent: irish
+    src: irish/believe.webm
+  - accent: rp
+    src: rp/believe.webm
+  - accent: liverpool
+    src: liverpool/believe.webm
+  - accent: cockney
+    src: cockney/believe.webm
+relatedWords:
+  - blink
+  - busy
+  - evening
+  - already
+  - anything

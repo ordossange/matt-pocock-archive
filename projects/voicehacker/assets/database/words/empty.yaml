@@ -1,0 +1,24 @@
+word: empty
+translation:
+  - EH
+  - M
+  - P
+  - T
+  - IY
+availableAccents:
+  - general-american
+  - irish
+  - rp
+recordings:
+  - accent: general-american
+    src: general-american/empty.webm
+  - accent: irish
+    src: irish/empty.webm
+  - accent: rp
+    src: rp/empty.webm
+relatedWords:
+  - forget
+  - anything
+  - treasure
+  - admit
+  - already

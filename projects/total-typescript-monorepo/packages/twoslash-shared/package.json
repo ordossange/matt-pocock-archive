@@ -1,0 +1,23 @@
+{
+  "name": "@total-typescript/twoslash-shared",
+  "version": "0.2.0",
+  "type": "module",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "./dist/*"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@shikijs/rehype": "^1.6.3",
+    "@shikijs/twoslash": "^1.6.3",
+    "shiki": "^1.6.3",
+    "twoslash-cdn": "^0.2.7",
+    "unstorage": "^1.10.2",
+    "zod": "^3.23.8"
+  }
+}

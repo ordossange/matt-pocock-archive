@@ -1,0 +1,21 @@
+word: finish
+translation:
+  - F
+  - IH
+  - 'N'
+  - IH
+  - SH
+availableAccents:
+  - general-american
+  - irish
+recordings:
+  - accent: general-american
+    src: general-american/finish.webm
+  - accent: irish
+    src: irish/finish.webm
+relatedWords:
+  - anything
+  - behind
+  - evening
+  - admit
+  - believe

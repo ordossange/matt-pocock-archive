@@ -1,0 +1,4 @@
+---
+deps: []
+group: "isValidEmail"
+---

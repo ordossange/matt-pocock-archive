@@ -1,0 +1,10 @@
+---
+deps:
+  [
+    "f.narrow",
+    "k-in-keyof",
+    "get-tuple-elements",
+    "currying-function-generics",
+    "conditional-types",
+  ]
+---

@@ -1,0 +1,39 @@
+---
+description: 
+globs: **/**
+alwaysApply: true
+---
+# Important Files
+
+This file tracks the important files for the MCP server project.
+
+## Core Files
+
+- `package.json` - Project configuration and dependencies
+- `tsconfig.json` - TypeScript configuration
+- `src/main.ts` - Main entry point for the MCP server
+- `.gitignore` - Git ignore rules
+- `.env` - Environment variables (not tracked in git)
+
+## GitHub Integration
+
+### Functions
+- `src/github/functions/index.ts` - GitHub API function exports
+- `src/github/functions/issues.ts` - Issue-related GitHub API functions
+- `src/github/functions/pulls.ts` - Pull request-related GitHub API functions
+- `src/github/functions/actions.ts` - GitHub Actions-related API functions
+
+### Tools
+- `src/github/tools/index.ts` - GitHub MCP tool exports
+- `src/github/tools/issues.ts` - Issue-related MCP tools
+- `src/github/tools/pulls.ts` - Pull request-related MCP tools
+- `src/github/tools/actions.ts` - GitHub Actions-related MCP tools
+
+## Server Configuration
+
+- `src/server/app.ts` - Express server setup
+- `src/server/transport.ts` - SSE transport configuration
+
+## Note
+
+When new important files are added to the project, they should be added to this file.

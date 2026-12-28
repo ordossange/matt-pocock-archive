@@ -1,0 +1,503 @@
+import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { AIResponse } from "components/ui/kibo-ui/ai/response";
+import { Button } from "@/components/ui/button";
+import { MarkdownMonacoEditor } from "@/components/markdown-monaco-editor";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ActionMenuContent } from "@/features/action-menu/action-menu";
+import { useConfirmDialog } from "@/features/action-menu/confirm-dialog";
+import { copyDocumentGroups, readmeGroups } from "./document-menus";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  CopyIcon,
+  SaveIcon,
+  CheckIcon,
+  ImageIcon,
+  Loader2Icon,
+  PencilIcon,
+  EyeIcon,
+  AlertTriangleIcon,
+  ClipboardPasteIcon,
+} from "lucide-react";
+import type { LintViolation } from "./lint-rules";
+import type { RemoveBlockHandler } from "components/ui/kibo-ui/ai/response";
+import type { Options } from "react-markdown";
+import type { OnMount } from "@monaco-editor/react";
+import type * as Monaco from "monaco-editor";
+import { useScreenshotNavigation } from "./use-screenshot-navigation";
+import { pasteFromClipboard } from "./clipboard";
+
+export interface DocumentPanelProps {
+  document: string | undefined;
+  fullPath: string;
+  extraComponents?: Options["components"];
+  preprocessMarkdown?: (md: string) => string;
+  /**
+   * Enables the per-block X button in the preview. Ranges index into the
+   * markdown the preview parsed, i.e. after `preprocessMarkdown`.
+   */
+  onRemoveBlock?: RemoveBlockHandler;
+  onDocumentChange?: (content: string) => void;
+  isCopied?: boolean;
+  isUploadingForCopy?: boolean;
+  onCopyAsMarkdown?: () => void;
+  onCopyAsRichText?: () => void;
+  isStandalone?: boolean;
+  availableFolders?: readonly ("explainer" | "problem" | "solution")[];
+  foldersWithReadme?: Set<string>;
+  writeToReadmeFetcherState?: "idle" | "submitting" | "loading";
+  hasUnresolvedScreenshots?: boolean;
+  onWriteToReadme?: (
+    mode: "write" | "append",
+    targetFolder: "explainer" | "problem" | "solution"
+  ) => void;
+  isUploadingImages?: boolean;
+  onUploadImages?: () => void;
+  violations?: LintViolation[];
+  onFixLintViolations?: () => void;
+  sessionTimer?: React.ReactNode;
+  /**
+   * "full" renders the standalone-writer header toolbar (copy / readme /
+   * upload / lint / edit-preview). "modal" renders the field-writer layout:
+   * no header toolbar, a floating Edit/Preview toggle, and a shared scroll box
+   * so toggling never reflows. Copy and lint live in the modal's bottom bar.
+   */
+  variant?: "full" | "modal";
+  /**
+   * True while the model is generating. The editor turns read-only and the
+   * paste button is disabled, because a manual edit mid-stream races the
+   * agent's writeDocument/editDocument tool calls.
+   */
+  readOnly?: boolean;
+}
+
+export const DocumentPanel = memo(function DocumentPanel({
+  document,
+  fullPath,
+  extraComponents,
+  preprocessMarkdown,
+  onRemoveBlock,
+  onDocumentChange,
+  isCopied,
+  isUploadingForCopy,
+  onCopyAsMarkdown,
+  onCopyAsRichText,
+  isStandalone,
+  availableFolders = [],
+  foldersWithReadme = new Set<string>(),
+  writeToReadmeFetcherState,
+  hasUnresolvedScreenshots,
+  onWriteToReadme,
+  isUploadingImages,
+  onUploadImages,
+  violations,
+  onFixLintViolations,
+  sessionTimer,
+  variant = "full",
+  readOnly = false,
+}: DocumentPanelProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
+  const onDocumentChangeRef = useRef(onDocumentChange);
+  onDocumentChangeRef.current = onDocumentChange;
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
+
+  // Monaco's readOnly blocks typing, but a Ctrl/Cmd+S save or a late onChange
+  // would still write back the editor's (stale) value over the stream.
+  const handleEditorChange = useCallback((value: string) => {
+    if (!readOnlyRef.current) onDocumentChangeRef.current?.(value);
+  }, []);
+
+  // Scroll position preservation between edit/preview
+  const scrollFractionRef = useRef(0);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
+  // L / K walk the preview's ChooseScreenshot placeholders.
+  useScreenshotNavigation(previewRef, !isEditing && Boolean(document));
+
+  const handleToggleEditing = useCallback(() => {
+    // Capture scroll fraction from the outgoing view
+    if (isEditing) {
+      // Leaving edit mode → capture Monaco scroll fraction
+      const editor = editorRef.current;
+      if (editor) {
+        const scrollTop = editor.getScrollTop();
+        const scrollHeight = editor.getScrollHeight();
+        const clientHeight = editor.getLayoutInfo().height;
+        const maxScroll = scrollHeight - clientHeight;
+        scrollFractionRef.current = maxScroll > 0 ? scrollTop / maxScroll : 0;
+      }
+    } else {
+      // Leaving preview mode → capture preview div scroll fraction
+      const el = previewRef.current;
+      if (el) {
+        const maxScroll = el.scrollHeight - el.clientHeight;
+        scrollFractionRef.current =
+          maxScroll > 0 ? el.scrollTop / maxScroll : 0;
+      }
+    }
+    setIsEditing(!isEditing);
+  }, [isEditing]);
+
+  // Apply scroll fraction to preview div after switching to preview
+  useEffect(() => {
+    if (!isEditing && previewRef.current) {
+      const el = previewRef.current;
+      const maxScroll = el.scrollHeight - el.clientHeight;
+      el.scrollTop = maxScroll * scrollFractionRef.current;
+    }
+  }, [isEditing]);
+
+  const handleEditorMount = useCallback<OnMount>((editor) => {
+    // Apply saved scroll fraction after Monaco lays out
+    requestAnimationFrame(() => {
+      const scrollHeight = editor.getScrollHeight();
+      const clientHeight = editor.getLayoutInfo().height;
+      const maxScroll = scrollHeight - clientHeight;
+      if (maxScroll > 0) {
+        editor.setScrollTop(maxScroll * scrollFractionRef.current);
+      }
+    });
+  }, []);
+
+  const handlePasteFromClipboard = useCallback(() => {
+    if (readOnlyRef.current) return;
+    pasteFromClipboard((text) => onDocumentChange?.(text));
+  }, [onDocumentChange]);
+
+  // Modal (field-writer) layout: no header toolbar. A floating Edit/Preview
+  // toggle sits over a shared scroll box; copy and lint fixes live in the
+  // modal's bottom bar, so they are intentionally absent here.
+  if (variant === "modal") {
+    return (
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <Button
+          variant="secondary"
+          size="sm"
+          className="absolute right-3 top-2 z-10 h-7 shadow-sm"
+          onClick={handleToggleEditing}
+        >
+          {isEditing ? (
+            <>
+              <EyeIcon className="mr-1 size-3.5" /> Preview
+            </>
+          ) : (
+            <>
+              <PencilIcon className="mr-1 size-3.5" /> Edit
+            </>
+          )}
+        </Button>
+        {isEditing && readOnly && <GeneratingBadge className="right-28" />}
+        {isEditing ? (
+          <div
+            className={`h-full overflow-hidden transition-opacity ${readOnly ? "opacity-60" : ""}`}
+          >
+            <MarkdownMonacoEditor
+              value={document ?? ""}
+              onChange={handleEditorChange}
+              onSave={handleEditorChange}
+              editorRef={editorRef}
+              onMount={handleEditorMount}
+              options={{
+                padding: { top: 20, bottom: 20 },
+                scrollBeyondLastLine: false,
+                ...readOnlyOptions(readOnly),
+              }}
+              fallback={
+                <div className="p-5 text-sm text-muted-foreground">
+                  Loading editor…
+                </div>
+              }
+            />
+          </div>
+        ) : (
+          <div
+            ref={previewRef}
+            className="scrollbar scrollbar-track-transparent scrollbar-thumb-muted hover:scrollbar-thumb-muted-foreground h-full overflow-y-auto px-6 py-5"
+            style={{ scrollbarGutter: "stable" }}
+          >
+            <div className="max-w-[75ch]">
+              {document ? (
+                <AIResponse
+                  imageBasePath={fullPath}
+                  extraComponents={extraComponents}
+                  preprocessMarkdown={preprocessMarkdown}
+                  onRemoveBlock={onRemoveBlock}
+                >
+                  {document}
+                </AIResponse>
+              ) : (
+                <p className="text-sm text-muted-foreground italic">
+                  No document yet. Send a message to generate one.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (!document) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground gap-4">
+        <p>No document yet. Send a message to generate one.</p>
+        {onDocumentChange && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePasteFromClipboard}
+            disabled={readOnly}
+          >
+            <ClipboardPasteIcon className="h-4 w-4 mr-2" />
+            Paste from Clipboard
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden">
+      {confirmDialog}
+      <div className="flex items-center gap-1 px-4 py-2 border-b">
+        {/* Copy dropdown */}
+        <DropdownMenu>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    disabled={
+                      !document ||
+                      hasUnresolvedScreenshots ||
+                      isUploadingForCopy
+                    }
+                  >
+                    {isUploadingForCopy ? (
+                      <Loader2Icon className="h-4 w-4 animate-spin" />
+                    ) : isCopied ? (
+                      <CheckIcon className="h-4 w-4" />
+                    ) : (
+                      <CopyIcon className="h-4 w-4" />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>
+                  {isUploadingForCopy
+                    ? "Uploading images..."
+                    : isCopied
+                      ? "Copied"
+                      : "Copy document"}
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          <ActionMenuContent
+            menu="dropdown"
+            groups={copyDocumentGroups({
+              onCopyAsMarkdown: () => onCopyAsMarkdown?.(),
+              onCopyAsRichText: () => onCopyAsRichText?.(),
+            })}
+          />
+        </DropdownMenu>
+
+        {/* Readme dropdown */}
+        {!isStandalone && onWriteToReadme && (
+          <DropdownMenu>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      disabled={
+                        !document ||
+                        hasUnresolvedScreenshots ||
+                        writeToReadmeFetcherState === "submitting" ||
+                        writeToReadmeFetcherState === "loading"
+                      }
+                    >
+                      {writeToReadmeFetcherState === "submitting" ||
+                      writeToReadmeFetcherState === "loading" ? (
+                        <Loader2Icon className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <SaveIcon className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Save to README</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <ActionMenuContent
+              menu="dropdown"
+              groups={readmeGroups({
+                availableFolders,
+                foldersWithReadme,
+                onWriteToReadme,
+                confirm,
+              })}
+            />
+          </DropdownMenu>
+        )}
+
+        {/* Upload images to Cloudinary */}
+        {onUploadImages && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={onUploadImages}
+                  disabled={isUploadingImages || !document?.trim()}
+                >
+                  {isUploadingImages ? (
+                    <Loader2Icon className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <ImageIcon className="h-4 w-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>
+                  {isUploadingImages
+                    ? "Uploading images..."
+                    : "Upload images to Cloudinary"}
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+
+        {/* Lint violations */}
+        {violations && violations.length > 0 && onFixLintViolations && (
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8"
+                  onClick={onFixLintViolations}
+                >
+                  <AlertTriangleIcon className="h-4 w-4 mr-1 text-orange-500" />
+                  Fix ({violations.reduce((sum, v) => sum + v.count, 0)})
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <div className="space-y-1">
+                  <p className="font-semibold">Lint Violations:</p>
+                  {violations.map((v) => (
+                    <p key={v.rule.id} className="text-sm">
+                      • {v.rule.name}: {v.count} issue
+                      {v.count > 1 ? "s" : ""}
+                    </p>
+                  ))}
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
+
+        <div className="flex-1" />
+
+        {/* Session timer */}
+        {sessionTimer}
+
+        {isEditing && readOnly && <GeneratingBadge />}
+
+        {/* Edit / Preview toggle */}
+        <Button variant="ghost" size="sm" onClick={handleToggleEditing}>
+          {isEditing ? (
+            <>
+              <EyeIcon className="h-4 w-4 mr-1" />
+              Preview
+            </>
+          ) : (
+            <>
+              <PencilIcon className="h-4 w-4 mr-1" />
+              Edit
+            </>
+          )}
+        </Button>
+      </div>
+      {isEditing ? (
+        <div
+          className={`min-h-0 flex-1 transition-opacity ${readOnly ? "opacity-60" : ""}`}
+        >
+          <MarkdownMonacoEditor
+            value={document}
+            onChange={handleEditorChange}
+            onSave={handleEditorChange}
+            editorRef={editorRef}
+            onMount={handleEditorMount}
+            options={{
+              padding: { top: 16, bottom: 16 },
+              scrollBeyondLastLine: true,
+              ...readOnlyOptions(readOnly),
+            }}
+            fallback={
+              <div className="flex-1 flex items-center justify-center text-muted-foreground">
+                Loading editor…
+              </div>
+            }
+          />
+        </div>
+      ) : (
+        <div
+          ref={previewRef}
+          className="flex-1 overflow-y-auto scrollbar scrollbar-track-transparent scrollbar-thumb-muted hover:scrollbar-thumb-muted-foreground p-6"
+        >
+          <div className="max-w-[75ch] mx-auto">
+            <AIResponse
+              imageBasePath={fullPath}
+              extraComponents={extraComponents}
+              preprocessMarkdown={preprocessMarkdown}
+              onRemoveBlock={onRemoveBlock}
+            >
+              {document}
+            </AIResponse>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});
+
+const readOnlyOptions = (
+  readOnly: boolean
+): Monaco.editor.IStandaloneEditorConstructionOptions => ({
+  readOnly,
+  readOnlyMessage: { value: "Read-only while the model is generating." },
+});
+
+function GeneratingBadge({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`flex items-center gap-1 text-xs text-muted-foreground ${className ? `absolute top-3 z-10 ${className}` : "mr-2"}`}
+    >
+      <Loader2Icon className="size-3 animate-spin" />
+      Generating… read-only
+    </span>
+  );
+}

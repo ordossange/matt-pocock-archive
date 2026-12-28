@@ -1,0 +1,71 @@
+import { Command } from "@effect/cli";
+import { Effect } from "effect";
+import { entityIdArg } from "../entity-id";
+import { CourseOperationsService } from "@/services/db-course-operations.server";
+import { loadCoursePlanningFlags } from "@/features/planning-diagram/planning-flags.server";
+import {
+  detail,
+  emitNdjson,
+  notFound,
+  resolveDraftOrCommitId,
+} from "@/cli/helpers";
+
+export const VALIDATE_HELP = `Print every Planning Flag in a Course's Draft: what is wrong with its plan,
+read from its Learning Goals, Lessons and Learning Goal Dependencies, and
+from where their boxes sit on the Course's Planning Diagram. Flags are
+warnings; nothing is blocked.
+
+OUTPUT
+  NDJSON, one flag per line, each with a 'kind' and the ids involved. A clean
+  Course prints nothing. The kinds:
+
+  order-violation A goal whose prerequisite is taught in a later Lesson, in
+                  the same Section or a later one. The two Section ids say
+                  which: they are equal for the same Section.
+                  { kind, goalId, lessonId, sectionId, prerequisiteId,
+                    prerequisiteLessonId, prerequisiteSectionId }
+
+  A goal with no Lesson raises nothing, and so does a prerequisite with no
+  Lesson or in the same Lesson.
+
+  The Ambiguity Flags come from the Planning Diagram as last saved: a goal
+  box's centre, and each Lesson box. Goals and Lessons with no box raise
+  none of them. A goal's box is drawn inside its own Lesson's box, so only
+  overlapping Lesson boxes can make it ambiguous.
+
+  goal-in-two-lessons
+                  A goal box whose centre is inside two Lesson boxes. The
+                  goal keeps the Lesson it had.
+                  { kind, goalId, lessonIds: [lessonId] }
+  overlapping-lessons
+                  Two Lesson boxes that overlap (touching isn't).
+                  { kind, lessonIds: [lessonId, lessonId] }
+
+  Flags come in that kind order, Order Violations in Course order of their
+  goal's Lesson.
+
+EXIT CODES
+  0 whether or not it found flags: a flag is a finding, not a failure.
+  2 for an unknown Course, or one with no Draft.
+
+ID-ONLY: pass the course id (find it via 'course list'). Fix Lesson order with
+'cvm lesson move', and the goal graph with 'cvm learning-goal depend' and
+'undepend'.
+
+EXAMPLES
+  cvm course validate <courseId>
+  cvm course validate <courseId> | jq -s 'group_by(.kind) | map({(.[0].kind): length}) | add'`;
+
+export const validateCmd = Command.make(
+  "validate",
+  { id: entityIdArg("course") },
+  ({ id }) =>
+    Effect.gen(function* () {
+      const courses = yield* CourseOperationsService;
+      yield* courses
+        .getCourseById(id)
+        .pipe(Effect.catchTag("NotFoundError", () => notFound("course", id)));
+      const draftId = yield* resolveDraftOrCommitId({ courseId: id });
+      yield* emitNdjson(yield* loadCoursePlanningFlags(id, draftId));
+    })
+).pipe(Command.withDescription(detail(VALIDATE_HELP)));

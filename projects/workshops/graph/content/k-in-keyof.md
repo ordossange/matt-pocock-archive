@@ -1,0 +1,4 @@
+---
+deps: ["keyof"]
+group: "removeMapsFromObj"
+---

@@ -1,0 +1,20 @@
+{
+  "name": "@total-typescript/shared",
+  "version": "0.0.2",
+  "type": "module",
+  "files": [
+    "./dist/*"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "dependencies": {
+    "zod": "^3.23.8",
+    "effect": "^3.16.8",
+    "@effect/platform": "^0.85.2"
+  }
+}

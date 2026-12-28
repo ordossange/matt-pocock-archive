@@ -1,0 +1,19 @@
+{
+    "extends": "airbnb",
+    "rules": {
+        "react/jsx-indent": ["error", 2],
+        "react/jsx-indent-props": ["error", 2],
+        "react/prefer-stateless-function": "off",
+        "react/no-array-index-key": ["warn"],
+        "react/jsx-filename-extension": ["off"],
+        "react/prop-types": ["warn"],
+        "react/forbid-prop-types": ["warn"],
+        "react/require-default-props": "off",
+        "jsx-a11y/label-has-for": ["off"],
+        "func-names": ["error", "never"],
+        "indent": ["error", 2],
+        "arrow-parens": ["warn"],
+        "function-paren-newline": "off",
+        "import/no-extraneous-dependencies": "off"
+    }
+}

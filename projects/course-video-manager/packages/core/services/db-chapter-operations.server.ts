@@ -1,0 +1,478 @@
+import type { Database } from "./drizzle-service.server.js";
+import { chapters } from "../db/schema.js";
+import { NotFoundError, UnknownDBServiceError } from "./db-service-errors.js";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { Effect } from "effect";
+import { generateNKeysBetween } from "fractional-indexing";
+import {
+  requireDraftForChapter,
+  requireDraftForVideo,
+} from "./draft-guard.server.js";
+import { orderKeyBeforeItem } from "../lib/sort-by-order.js";
+import { timelineKeys } from "../lib/timeline.js";
+import {
+  chapterBoundsAfter,
+  chapterMovedBefore,
+  chapterStepped,
+} from "../lib/timeline-chapter-moves.js";
+import { writeTimelineKeys } from "./db-timeline-rekey.server.js";
+import { readTimeline } from "./db-timeline.server.js";
+import { bumpRev, type ExpectedRev } from "./stale-write-guard.server.js";
+import { createChapterLearningGoalOperationsUnwrapped } from "./db-chapter-learning-goal-operations.server.js";
+import { recordEdit } from "./edit-log.server.js";
+
+const makeDbCall = <T>(fn: () => Promise<T>) => {
+  return Effect.tryPromise({
+    try: fn,
+    catch: (e) => new UnknownDBServiceError({ cause: e }),
+  });
+};
+
+/**
+ * Chapter write/read operations. Split out of db-clip-operations.server.ts
+ * purely to stay under the repo's per-file token budget: Chapters and Clips
+ * share one fractional order space (see `app/cli/commands/clip.ts`
+ * docstring), so every positioning op here reads the Timeline
+ * (`readTimeline`), but none of these functions call INTO the
+ * Clip-specific ops, so the split has no behavioral seam. Merged back into
+ * `ClipOperationsService`'s single surface by db-clip-operations.server.ts —
+ * every existing caller keeps going through that one service.
+ */
+export const createChapterOperationsUnwrapped = (db: Database) => {
+  const goalOps = createChapterLearningGoalOperationsUnwrapped(db);
+
+  const withLearningGoalIds = <T extends { id: string }>(rows: T[]) =>
+    goalOps.listChapterLearningGoalIds(rows.map((row) => row.id)).pipe(
+      Effect.map((byChapter) =>
+        rows.map((row) => ({
+          ...row,
+          learningGoalIds: byChapter[row.id] ?? [],
+        }))
+      )
+    );
+
+  const createChapter = Effect.fn("createChapter")(function* (
+    videoId: string,
+    name: string,
+    order: string
+  ) {
+    yield* requireDraftForVideo(db, videoId);
+    const [chapter] = yield* makeDbCall(() =>
+      db
+        .insert(chapters)
+        .values({
+          videoId,
+          name,
+          order,
+          archived: false,
+        })
+        .returning()
+    );
+
+    if (!chapter) {
+      return yield* new UnknownDBServiceError({
+        cause: "No chapter was returned from the database",
+      });
+    }
+
+    yield* recordEdit(db, {
+      kind: "chapter",
+      id: chapter.id,
+      action: "create",
+    });
+    return chapter;
+  });
+
+  const createChapterAtInsertionPoint = Effect.fn(
+    "createChapterAtInsertionPoint"
+  )(function* (
+    videoId: string,
+    name: string,
+    insertionPoint:
+      | { type: "start" }
+      | { type: "after-clip"; databaseClipId: string }
+      | { type: "after-chapter"; chapterId: string }
+  ) {
+    yield* requireDraftForVideo(db, videoId);
+    const allItems = timelineKeys(yield* readTimeline(db, videoId));
+
+    // Calculate order based on insertion point
+    let prevOrder: string | null = null;
+    let nextOrder: string | null = null;
+
+    if (insertionPoint.type === "start") {
+      // Insert before all items
+      const firstItem = allItems[0];
+      nextOrder = firstItem?.order ?? null;
+    } else if (insertionPoint.type === "after-clip") {
+      // Insert after specific clip
+      const insertAfterClipIndex = allItems.findIndex(
+        (item) =>
+          item.type === "clip" && item.id === insertionPoint.databaseClipId
+      );
+
+      if (insertAfterClipIndex === -1) {
+        return yield* new NotFoundError({
+          type: "createChapterAtInsertionPoint",
+          params: { videoId, insertionPoint },
+          message: `Could not find a clip to insert after`,
+        });
+      }
+
+      ({ prevOrder, nextOrder } = chapterBoundsAfter(
+        allItems,
+        insertAfterClipIndex
+      ));
+    } else if (insertionPoint.type === "after-chapter") {
+      // Insert after specific chapter
+      const insertAfterSectionIndex = allItems.findIndex(
+        (item) =>
+          item.type === "chapter" && item.id === insertionPoint.chapterId
+      );
+
+      if (insertAfterSectionIndex === -1) {
+        return yield* new NotFoundError({
+          type: "createChapterAtInsertionPoint",
+          params: { videoId, insertionPoint },
+          message: `Could not find a chapter to insert after`,
+        });
+      }
+
+      ({ prevOrder, nextOrder } = chapterBoundsAfter(
+        allItems,
+        insertAfterSectionIndex
+      ));
+    }
+
+    const [order] = generateNKeysBetween(prevOrder, nextOrder, 1);
+
+    const [chapter] = yield* makeDbCall(() =>
+      db
+        .insert(chapters)
+        .values({
+          videoId,
+          name,
+          order: order!,
+          archived: false,
+        })
+        .returning()
+    );
+
+    if (!chapter) {
+      return yield* new UnknownDBServiceError({
+        cause: "No chapter was returned from the database",
+      });
+    }
+
+    yield* recordEdit(db, {
+      kind: "chapter",
+      id: chapter.id,
+      action: "create",
+    });
+    return chapter;
+  });
+
+  const createChapterAtPosition = Effect.fn("createChapterAtPosition")(
+    function* (
+      videoId: string,
+      name: string,
+      position: "before" | "after",
+      targetItemId: string,
+      targetItemType: "clip" | "chapter"
+    ) {
+      yield* requireDraftForVideo(db, videoId);
+      const allItems = timelineKeys(yield* readTimeline(db, videoId));
+
+      // Find the target item
+      const targetIndex = allItems.findIndex(
+        (item) => item.type === targetItemType && item.id === targetItemId
+      );
+
+      if (targetIndex === -1) {
+        return yield* new NotFoundError({
+          type: "createChapterAtPosition",
+          params: { videoId, targetItemId, targetItemType },
+          message: `Could not find the target ${targetItemType} to position relative to`,
+        });
+      }
+
+      // Calculate order based on position
+      let prevOrder: string | null = null;
+      let nextOrder: string | null = null;
+
+      if (position === "before") {
+        // Insert before target item
+        nextOrder = allItems[targetIndex]?.order ?? null;
+        const prevItem = allItems[targetIndex - 1];
+        prevOrder = prevItem?.order ?? null;
+      } else {
+        ({ prevOrder, nextOrder } = chapterBoundsAfter(allItems, targetIndex));
+      }
+
+      const [order] = generateNKeysBetween(prevOrder, nextOrder, 1);
+
+      const [chapter] = yield* makeDbCall(() =>
+        db
+          .insert(chapters)
+          .values({
+            videoId,
+            name,
+            order: order!,
+            archived: false,
+          })
+          .returning()
+      );
+
+      if (!chapter) {
+        return yield* new UnknownDBServiceError({
+          cause: "No chapter was returned from the database",
+        });
+      }
+
+      yield* recordEdit(db, {
+        kind: "chapter",
+        id: chapter.id,
+        action: "create",
+      });
+      return chapter;
+    }
+  );
+
+  const getChapterById = Effect.fn("getChapterById")(function* (
+    chapterId: string
+  ) {
+    const chapter = yield* makeDbCall(() =>
+      db.query.chapters.findFirst({
+        where: eq(chapters.id, chapterId),
+      })
+    );
+
+    if (!chapter) {
+      return yield* new NotFoundError({
+        type: "getChapterById",
+        params: { chapterId },
+      });
+    }
+
+    return chapter;
+  });
+
+  const updateChapter = Effect.fn("updateChapter")(function* (
+    chapterId: string,
+    updates: {
+      name?: string;
+    },
+    expectedRev: ExpectedRev
+  ) {
+    yield* requireDraftForChapter(db, chapterId);
+    const rev = yield* bumpRev(db, "chapter", chapterId, expectedRev);
+    if (rev === null) {
+      return yield* new NotFoundError({
+        type: "updateChapter",
+        params: { chapterId },
+      });
+    }
+    const [chapter] = yield* makeDbCall(() =>
+      db
+        .update(chapters)
+        .set(updates)
+        .where(eq(chapters.id, chapterId))
+        .returning()
+    );
+
+    if (!chapter) {
+      return yield* new NotFoundError({
+        type: "updateChapter",
+        params: { chapterId },
+      });
+    }
+
+    yield* recordEdit(db, { kind: "chapter", id: chapterId, action: "update" });
+    return chapter;
+  });
+
+  const archiveChapter = Effect.fn("archiveChapter")(function* (
+    chapterId: string
+  ) {
+    yield* requireDraftForChapter(db, chapterId);
+    const chapterExists = yield* makeDbCall(() =>
+      db.query.chapters.findFirst({
+        where: eq(chapters.id, chapterId),
+      })
+    );
+
+    if (!chapterExists) {
+      return yield* new NotFoundError({
+        type: "archiveChapter",
+        params: { chapterId },
+      });
+    }
+
+    // Its Clip Mockups stay where they are, now under the Chapter above, as
+    // its Clips do (ADR 0066, mattpocock/personal-wiki#1048).
+    yield* makeDbCall(() =>
+      db
+        .update(chapters)
+        .set({ archived: true })
+        .where(eq(chapters.id, chapterId))
+    );
+
+    yield* recordEdit(db, {
+      kind: "chapter",
+      id: chapterId,
+      action: "archive",
+    });
+    return { success: true };
+  });
+
+  const reorderChapter = Effect.fn("reorderChapter")(function* (
+    chapterId: string,
+    direction: "up" | "down"
+  ) {
+    yield* requireDraftForChapter(db, chapterId);
+    // Get the chapter to know what video we're working with
+    const chapter = yield* makeDbCall(() =>
+      db.query.chapters.findFirst({
+        where: eq(chapters.id, chapterId),
+      })
+    );
+
+    if (!chapter) {
+      return yield* new NotFoundError({
+        type: "reorderChapter",
+        params: { chapterId },
+      });
+    }
+
+    const allItems = timelineKeys(yield* readTimeline(db, chapter.videoId));
+    const rekeyed = chapterStepped(allItems, chapterId, direction);
+    if (rekeyed === null) {
+      return { success: false, reason: "boundary" };
+    }
+
+    yield* writeTimelineKeys(db, rekeyed);
+
+    yield* recordEdit(db, { kind: "chapter", id: chapterId, action: "move" });
+    return { success: true };
+  });
+
+  const mergedTimeline = (videoId: string) =>
+    readTimeline(db, videoId).pipe(Effect.map(timelineKeys));
+
+  /**
+   * Active chapters of a Video, in timeline order, each with the Learning
+   * Goals it serves — backs `chapter list`.
+   */
+  const listChaptersByVideoId = Effect.fn("listChaptersByVideoId")(function* (
+    videoId: string
+  ) {
+    const rows = yield* makeDbCall(() =>
+      db.query.chapters.findMany({
+        where: and(eq(chapters.videoId, videoId), eq(chapters.archived, false)),
+        orderBy: asc(chapters.order),
+      })
+    );
+    return yield* withLearningGoalIds(rows);
+  });
+
+  /**
+   * Fetch chapters by id (any archived state), each with the Learning Goals
+   * it serves — backs `chapter get`.
+   */
+  const getChaptersByIds = Effect.fn("getChaptersByIds")(function* (
+    chapterIds: readonly string[]
+  ) {
+    const rows = yield* makeDbCall(() =>
+      db.query.chapters.findMany({
+        where: inArray(chapters.id, [...chapterIds]),
+      })
+    );
+    return yield* withLearningGoalIds(rows);
+  });
+
+  /**
+   * Create a Chapter positioned against the shared clip/chapter order space,
+   * anchored immediately before `beforeItemId` (a Clip OR Chapter id) — `null`
+   * appends to the end. The `cvm chapter add` primitive, symmetric with the
+   * Clip ops' `createClip`; the UI's autofill keeps using
+   * `createChapterAtInsertionPoint`/`createChapterAtPosition`.
+   */
+  const createChapterAtItem = Effect.fn("createChapterAtItem")(function* (
+    videoId: string,
+    name: string,
+    beforeItemId: string | null
+  ) {
+    yield* requireDraftForVideo(db, videoId);
+    const items = yield* mergedTimeline(videoId);
+
+    const order = orderKeyBeforeItem(items, beforeItemId);
+    if (order === null) {
+      return yield* new NotFoundError({
+        type: "createChapterAtItem",
+        params: { videoId, beforeItemId },
+      });
+    }
+
+    const [chapter] = yield* makeDbCall(() =>
+      db
+        .insert(chapters)
+        .values({ videoId, name, order, archived: false })
+        .returning()
+    );
+    if (!chapter) {
+      return yield* new UnknownDBServiceError({
+        cause: "No chapter was returned from the database",
+      });
+    }
+    yield* recordEdit(db, {
+      kind: "chapter",
+      id: chapter.id,
+      action: "create",
+    });
+    return chapter;
+  });
+
+  /**
+   * Reposition a Chapter to an explicit point in its Video's timeline, anchored
+   * immediately before `beforeItemId` (a Clip OR Chapter id) — `null` appends to
+   * the end. Mirrors the Clip ops' `moveClipToPosition`; `reorderChapter` is the
+   * one-slot nudge, this is the jump-to-position the `chapter move` CLI needs.
+   */
+  const moveChapterToPosition = Effect.fn("moveChapterToPosition")(function* (
+    chapterId: string,
+    beforeItemId: string | null
+  ) {
+    yield* requireDraftForChapter(db, chapterId);
+    const chapter = yield* getChapterById(chapterId);
+
+    const items = yield* mergedTimeline(chapter.videoId);
+
+    const rekeyed = chapterMovedBefore(items, chapterId, beforeItemId);
+    if (rekeyed === null) {
+      return yield* new NotFoundError({
+        type: "moveChapterToPosition",
+        params: { chapterId: beforeItemId },
+      });
+    }
+
+    yield* writeTimelineKeys(db, rekeyed);
+
+    yield* recordEdit(db, { kind: "chapter", id: chapterId, action: "move" });
+    return yield* getChapterById(chapterId);
+  });
+
+  return {
+    createChapter,
+    createChapterAtInsertionPoint,
+    createChapterAtPosition,
+    createChapterAtItem,
+    getChapterById,
+    getChaptersByIds,
+    listChaptersByVideoId,
+    updateChapter,
+    archiveChapter,
+    reorderChapter,
+    moveChapterToPosition,
+    ...goalOps,
+  };
+};

@@ -1,0 +1,209 @@
+/**
+ * Fly.io Sprites isolated sandbox provider — wraps `@fly/sprites` into a
+ * SandboxProvider.
+ *
+ * Usage:
+ *   import { sprites } from "@ai-hero/sandcastle/sandboxes/sprites";
+ *   await run({ agent: claudeCode("opus"), sandbox: sprites() });
+ */
+
+import { randomUUID } from "node:crypto";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { dirname, join, posix, relative } from "node:path";
+import { createIsolatedSandboxProvider } from "../SandboxProvider.js";
+import type {
+  IsolatedSandboxHandle,
+  IsolatedSandboxProvider,
+} from "../SandboxProvider.js";
+import { assertNoOwnedOptions } from "../agentConfigOwnedKeys.js";
+import type { OwnedConfigKey } from "../agentConfigOwnedKeys.js";
+import { MAX_TAIL_CHARS } from "../boundedTail.js";
+import { execInSprite, spriteExec } from "./spritesExec.js";
+import { resolveSpritesToken } from "./spritesToken.js";
+import { registerSpriteDeletion } from "./spritesShutdown.js";
+import type { CreateSpriteOptions, Sprite } from "@fly/sprites";
+
+/** The Sprite user's home: the worktree's parent, which the user can write. */
+const SPRITE_HOME = "/home/sprite";
+
+/** Worktree path inside the Sprite. */
+const SPRITES_REPO_PATH = posix.join(SPRITE_HOME, "workspace");
+
+/**
+ * The installed `@fly/sprites` SDK's options for creating a Sprite (`config`
+ * for its size and region, `labels`, `urlSettings`, `waitForCapacity`, …),
+ * without `environment`: sandbox env has one home, the `env` option.
+ */
+export type SpritesCreateOptions = Omit<CreateSpriteOptions, "environment">;
+
+/** The `create` keys `SpritesCreateOptions` omits, rejected at construction. */
+const SPRITES_OWNED: readonly OwnedConfigKey[] = [
+  { path: ["create", "environment"], use: "the `env` option" },
+];
+
+/**
+ * The options of `sprites()`.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-sprites#spritesoptions}
+ */
+export interface SpritesOptions {
+  /** The Sprites API token, from `SPRITES_TOKEN` or `SPRITE_TOKEN` by default. */
+  readonly token?: string;
+
+  /**
+   * Options passed through to the installed `@fly/sprites` SDK's
+   * `createSprite()`, such as `config: { ramMB, cpus, region, storageGB }`,
+   * `labels` or `waitForCapacity`. Not `environment`: the `env` option sets
+   * sandbox env. Sandcastle names each Sprite itself.
+   */
+  readonly create?: SpritesCreateOptions;
+
+  /** Environment variables injected by this provider. Merged at launch time with env resolver and agent provider env. */
+  readonly env?: Record<string, string>;
+
+  /** How many characters of each output stream an `exec` keeps for its `ExecResult`, 64 KiB by default. */
+  readonly maxOutputTailChars?: number;
+}
+
+/** Copy a host file, or every file under a host directory, into the Sprite. */
+const copyIntoSprite = async (
+  sprite: Sprite,
+  hostPath: string,
+  sandboxPath: string,
+): Promise<void> => {
+  const fs = sprite.filesystem();
+  const info = await stat(hostPath);
+  if (!info.isDirectory()) {
+    await fs.writeFile(sandboxPath, await readFile(hostPath));
+    return;
+  }
+  const entries = await readdir(hostPath, {
+    withFileTypes: true,
+    recursive: true,
+  });
+  const files = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  // `writeFile` creates the parent folders in the Sprite.
+  await Promise.all(
+    files.map(async (file) => {
+      const parts = relative(hostPath, file).split(/[\\/]/u);
+      await fs.writeFile(
+        posix.join(sandboxPath, ...parts),
+        await readFile(file),
+      );
+    }),
+  );
+};
+
+/**
+ * Whether `error` is the Sprites API's answer to deleting a Sprite that
+ * doesn't exist: the SDK's `APIError` with status 404 (body
+ * `{"error":"sprite not found"}`).
+ */
+const isSpriteNotFound = (error: unknown): boolean =>
+  error instanceof Error && "statusCode" in error && error.statusCode === 404;
+
+/** What a handle needs beyond its Sprite. */
+interface HandleContext {
+  readonly env: Record<string, string>;
+  readonly maxOutputTailChars: number;
+  readonly unregisterShutdown: () => void;
+}
+
+/** The Sandcastle handle over a Sprite whose worktree folder exists. */
+const makeHandle = (
+  sprite: Sprite,
+  { env, maxOutputTailChars, unregisterShutdown }: HandleContext,
+): IsolatedSandboxHandle => ({
+  worktreePath: SPRITES_REPO_PATH,
+  // A Sprite is addressed by its name in the Sprites API and CLI.
+  sandboxId: sprite.name,
+
+  exec: spriteExec(sprite, {
+    cwd: SPRITES_REPO_PATH,
+    env,
+    maxOutputTailChars,
+  }),
+
+  copyIn: async (hostPath, sandboxPath): Promise<void> =>
+    copyIntoSprite(sprite, hostPath, sandboxPath),
+
+  copyFileOut: async (sandboxPath, hostPath): Promise<void> => {
+    const buffer = await sprite.filesystem().readFile(sandboxPath, null);
+    await mkdir(dirname(hostPath), { recursive: true });
+    await writeFile(hostPath, buffer);
+  },
+
+  close: async (): Promise<void> => {
+    await sprite.delete().catch((error: unknown) => {
+      // Already gone (deleted out-of-band, expired or reaped): closed.
+      if (!isSpriteNotFound(error)) {
+        throw error;
+      }
+    });
+    // Only once the delete has gone through: if it threw, the exit teardown
+    // tries again.
+    unregisterShutdown();
+  },
+});
+
+/** Create the worktree folder as the Sprite user, so sync-in can replace it. */
+const makeWorktreeDir = async (sprite: Sprite): Promise<void> => {
+  const result = await execInSprite(sprite, {
+    command: `mkdir -p ${SPRITES_REPO_PATH}`,
+    cwd: SPRITE_HOME,
+    env: {},
+    maxOutputTailChars: MAX_TAIL_CHARS,
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `sprites(): could not create ${SPRITES_REPO_PATH}: ${result.stderr.trim()}`,
+    );
+  }
+};
+
+/**
+ * Returns an isolated sandbox provider that runs each sandbox in a new Fly.io Sprite.
+ *
+ * @see {@link https://www.aihero.dev/sandcastle/sandboxes-sprites#sprites}
+ */
+export const sprites = (options?: SpritesOptions): IsolatedSandboxProvider => {
+  assertNoOwnedOptions("sprites", options, SPRITES_OWNED);
+  return createIsolatedSandboxProvider({
+    name: "sprites",
+    env: options?.env,
+    create: async ({ env }): Promise<IsolatedSandboxHandle> => {
+      const token = await resolveSpritesToken(options?.token);
+      // Dynamic import so the peer dependency is only loaded at runtime
+      const { SpritesClient } = await import("@fly/sprites");
+      const client = new SpritesClient(token);
+      const name = `sandcastle-${randomUUID()}`;
+      // Registered before the create request, so an interrupt while it is in
+      // flight still deletes the Sprite (deleting a missing name is a no-op).
+      const unregisterShutdown = registerSpriteDeletion(
+        client.baseURL,
+        token,
+        name,
+      );
+      try {
+        // The overload that takes `config` apart from the other options, so
+        // the SDK never mistakes the options for a bare `config`.
+        const { config, ...rest } = options?.create ?? {};
+        const sprite = await client.createSprite(name, config, rest);
+        await makeWorktreeDir(sprite);
+        return makeHandle(sprite, {
+          env,
+          maxOutputTailChars: options?.maxOutputTailChars ?? MAX_TAIL_CHARS,
+          unregisterShutdown,
+        });
+      } catch (error) {
+        // No handle exists yet, so neither Sandcastle's teardown nor
+        // `close()` can reach the Sprite, and it would persist.
+        await client.deleteSprite(name).catch(() => undefined);
+        unregisterShutdown();
+        throw error;
+      }
+    },
+  });
+};

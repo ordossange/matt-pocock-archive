@@ -1,0 +1,116 @@
+/**
+ * Schema definitions for CourseEditorService RPC events.
+ * Used by the route handler to validate incoming requests.
+ */
+
+import { Schema } from "effect";
+import { ExpectedRevSchema } from "./expected-rev-schema";
+
+const nonEmptyString = Schema.String.pipe(Schema.minLength(1));
+
+const rev = ExpectedRevSchema;
+
+export const CourseEditorEventSchema = Schema.Union(
+  // --- Section events ---
+  Schema.Struct({
+    type: Schema.Literal("create-section"),
+    commitId: nonEmptyString,
+    title: nonEmptyString,
+    maxOrder: Schema.Number,
+    adjacentSectionId: Schema.optional(nonEmptyString),
+    position: Schema.optional(Schema.Literal("before", "after")),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("update-section-name"),
+    sectionId: nonEmptyString,
+    title: nonEmptyString,
+    expectedRev: rev,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("update-section-description"),
+    sectionId: nonEmptyString,
+    description: Schema.String,
+    expectedRev: rev,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("archive-section"),
+    sectionId: nonEmptyString,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("reorder-sections"),
+    sectionIds: Schema.Array(nonEmptyString),
+  }),
+  // --- Lesson events ---
+  Schema.Struct({
+    type: Schema.Literal("add-lesson"),
+    sectionId: nonEmptyString,
+    title: nonEmptyString,
+    adjacentLessonId: Schema.optional(nonEmptyString),
+    position: Schema.optional(Schema.Literal("before", "after")),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("create-real-lesson"),
+    sectionId: nonEmptyString,
+    title: nonEmptyString,
+    adjacentLessonId: Schema.optional(nonEmptyString),
+    position: Schema.optional(Schema.Literal("before", "after")),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("update-lesson-name"),
+    lessonId: nonEmptyString,
+    newSlug: nonEmptyString,
+    expectedRev: rev,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("update-lesson-title"),
+    lessonId: nonEmptyString,
+    title: nonEmptyString,
+    expectedRev: rev,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("update-lesson-description"),
+    lessonId: nonEmptyString,
+    description: Schema.String,
+    expectedRev: rev,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("update-lesson-icon"),
+    lessonId: nonEmptyString,
+    icon: Schema.Literal("watch", "code", "discussion"),
+    expectedRev: rev,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("update-lesson-priority"),
+    lessonId: nonEmptyString,
+    priority: Schema.Literal(1, 2, 3),
+    expectedRev: rev,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("delete-lesson"),
+    lessonId: nonEmptyString,
+    refuseIfHasVideos: Schema.optional(Schema.Boolean),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("reorder-lessons"),
+    sectionId: nonEmptyString,
+    lessonIds: Schema.Array(nonEmptyString),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("move-lesson-to-section"),
+    lessonId: nonEmptyString,
+    targetSectionId: nonEmptyString,
+    beforeLessonId: Schema.optional(Schema.NullOr(nonEmptyString)),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("move-lessons-to-section"),
+    lessonIds: Schema.Array(nonEmptyString),
+    targetSectionId: nonEmptyString,
+    beforeLessonId: Schema.optional(Schema.NullOr(nonEmptyString)),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("set-lesson-authoring-status"),
+    lessonId: nonEmptyString,
+    status: Schema.Literal("todo", "done"),
+    expectedRev: rev,
+  })
+);
