@@ -1,3 +1,4 @@
+import { ActingUser } from "@cvm/core/services/acting-user";
 import { describe, expect, it } from "@effect/vitest";
 import { beforeAll, beforeEach } from "vitest";
 import { Effect, Layer } from "effect";
@@ -27,7 +28,8 @@ beforeEach(async () => {
 
 const layer = () =>
   JobOperationsService.Default.pipe(
-    Layer.provide(Layer.succeed(DrizzleService, testDb as any))
+    Layer.provide(Layer.succeed(DrizzleService, testDb as any)),
+    Layer.merge(ActingUser.test)
   );
 
 /** A queued Publish Job, as `enqueueJob` writes it. */
@@ -114,7 +116,6 @@ describe("cvm course publish --wait", () => {
               type: "published",
               data: {
                 publishedVersionId: "version-1",
-                newDraftVersionId: "version-2",
                 lessons: { ships: 1, placeholders: 0, withheld: 0 },
               },
             },
@@ -126,7 +127,6 @@ describe("cvm course publish --wait", () => {
         );
         expect(result).toEqual({
           publishedVersionId: "version-1",
-          newDraftVersionId: "version-2",
           lessons: { ships: 1, placeholders: 0, withheld: 0 },
         });
         expect(lines).toEqual([

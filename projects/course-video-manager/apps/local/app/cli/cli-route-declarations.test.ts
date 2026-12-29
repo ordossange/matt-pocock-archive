@@ -55,7 +55,7 @@ describe("remote route declarations", () => {
       "/rpc/login/approveRequest",
     ]);
     expect(byAction.get("commit.create")).toEqual(["/rpc/commit/commitDraft"]);
-    expect(byAction.get("revert")).toEqual(["/rpc/commit/revertHeadCommit"]);
+    expect(byAction.get("revert")).toEqual(["/rpc/commit/revertCommit"]);
     expect(byAction.get("members.manage")).toEqual([
       "/rpc/course-member/addMember",
       "/rpc/course-member/setMemberRights",
@@ -77,6 +77,7 @@ describe("remote route declarations", () => {
       "/rpc/commit/getCommits",
       "/rpc/commit/getCommitWithSections",
       "/rpc/commit/getDraft",
+      "/rpc/commit/getTree",
       "/rpc/branch/listBranches",
       "/rpc/branch/getBranch",
       "/rpc/branch/getBranchStatus",

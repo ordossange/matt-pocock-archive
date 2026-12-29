@@ -27,10 +27,9 @@ import { MAIN_BRANCH_NAME } from "./commit.js";
 import { pendingConflicts } from "./conflict-operations.server.js";
 import { copyVersionIntoCommit } from "./db-version-copy.server.js";
 import { lockCourseForVersionMutation } from "./db-version-mutation.server.js";
-import { isMainDraftRow } from "./draft-row.js";
 import type { Database } from "./drizzle-service.server.js";
 import { asOneEdit } from "./edit-log.server.js";
-import { applyMergedTree } from "./merge-writer.server.js";
+import { applyMergeCommitTree } from "./merge-writer.server.js";
 import { TargetBranch } from "./target-branch.js";
 import { diffTrees, EMPTY_TREE, countChangedEntities } from "./tree-diff.js";
 import { mergeTrees } from "./tree-merge.js";
@@ -120,18 +119,6 @@ const mainBranchId = (tx: Database, courseId: string) =>
         : Effect.succeed(row.id)
   );
 
-const mainDraftIdOf = (tx: Database, courseId: string) =>
-  Effect.map(
-    tryDb(() =>
-      tx
-        .select({ id: commits.id, hasChanges: commits.hasChanges })
-        .from(commits)
-        .where(and(eq(commits.repoId, courseId), isMainDraftRow))
-        .limit(1)
-    ),
-    ([row]) => row ?? null
-  );
-
 const buildMergeCommit = (
   tx: Database,
   cr: ChangeRequestView,
@@ -176,7 +163,7 @@ const buildMergeCommit = (
       });
     }
     if (input.mainHead !== null && diffTrees(ours, merged).length > 0) {
-      yield* applyMergedTree(tx, {
+      yield* applyMergeCommitTree(tx, {
         draftId: row.id,
         ours,
         theirs: main,
@@ -209,46 +196,20 @@ const buildMergeCommit = (
     return { id: row.id, main };
   });
 
-const bringMainDraftAlong = (
+const mergeUnderLock = (
   tx: Database,
-  cr: ChangeRequestView,
-  oldMain: Parameters<typeof diffTrees>[0],
-  mergeCommitId: string
+  changeRequestId: string,
+  approvalNote: string | null
 ) =>
-  Effect.gen(function* () {
-    const draft = yield* mainDraftIdOf(tx, cr.courseId);
-    if (draft === null) return;
-    const ours = yield* loadTreeSnapshot(tx, draft.id);
-    const theirs = yield* loadTreeSnapshot(tx, mergeCommitId);
-    const { merged, conflicts } = mergeTrees(oldMain, ours, theirs);
-    if (conflicts.length > 0) {
-      return yield* refusal(cr, "main-draft-conflicts", {
-        conflicts: conflicts.map(toChangeRequestConflict),
-      });
-    }
-    if (diffTrees(ours, merged).length === 0) return;
-    yield* applyMergedTree(tx, {
-      draftId: draft.id,
-      ours,
-      theirs,
-      theirsVersionId: mergeCommitId,
-      merged,
-    });
-    yield* tryDb(() =>
-      tx
-        .update(commits)
-        .set({ hasChanges: draft.hasChanges })
-        .where(eq(commits.id, draft.id))
-    );
-  });
-
-const mergeUnderLock = (tx: Database, changeRequestId: string) =>
   Effect.gen(function* () {
     const found = yield* changeRequestNamed(tx, changeRequestId);
     yield* lockCourseForVersionMutation(tx, found.courseId);
     yield* authorize(tx, "change-request.merge", found.courseId);
     const cr = yield* changeRequestNamed(tx, changeRequestId);
     if (cr.state !== "open") return yield* refusal(cr, "not-open");
+    if ((yield* ActingUser).kind === "agent" && approvalNote === null) {
+      return yield* refusal(cr, "approval-note-required");
+    }
     const { branch, draftId } = yield* openBranchNamed(
       tx,
       cr.courseId,
@@ -266,7 +227,6 @@ const mergeUnderLock = (tx: Database, changeRequestId: string) =>
       mergeBase: branch.mergeBaseCommitId,
       mainHead,
     });
-    yield* bringMainDraftAlong(tx, cr, mergeCommit.main, mergeCommit.id);
     const user = yield* ActingUser;
     yield* tryDb(() => tx.delete(commits).where(eq(commits.id, draftId)));
     yield* tryDb(() =>
@@ -291,18 +251,24 @@ const mergeUnderLock = (tx: Database, changeRequestId: string) =>
 
 export const mergeChangeRequest = Effect.fn("mergeChangeRequest")(function* (
   db: Database,
-  changeRequestId: string
+  changeRequestId: string,
+  approvalNote: string | null = null
 ) {
+  const note =
+    approvalNote === null || approvalNote.trim() === ""
+      ? null
+      : approvalNote.trim();
   yield* withDbTransaction(db, (tx) =>
     asOneEdit(
       tx,
-      offTheTargetBranch(mergeUnderLock(tx, changeRequestId)),
+      offTheTargetBranch(mergeUnderLock(tx, changeRequestId, note)),
       (mergeCommitId) => [
         {
           kind: "change-request",
           id: changeRequestId,
           action: "merge",
           commitId: mergeCommitId,
+          note,
         },
         {
           kind: "commit",

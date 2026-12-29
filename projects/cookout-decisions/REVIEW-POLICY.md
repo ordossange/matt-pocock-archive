@@ -20,4 +20,4 @@ Who reviews which decisions, and whether the review **blocks** the merge or come
 
 ### repo/cookout
 
-- An agent lands its own PR once `pnpm check` passes, with no review; Matt reviews each decision after the merge (cookout-decisions#52).
+- An agent lands its own PR once `pnpm check` passes, with no review; Matt reviews each decision after the merge (cookout-decisions#52, confirmed by Matt in #112).

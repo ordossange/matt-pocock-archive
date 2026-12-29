@@ -7,35 +7,35 @@
     "blog": "https://aihero.dev",
     "company": "AI Hero"
   },
-  "last_sync": "2026-12-28 08:56:21",
+  "last_sync": "2026-12-29 09:12:03",
   "repos": {
     "sandcastle": {
       "name": "sandcastle",
       "html_url": "https://github.com/mattpocock/sandcastle",
       "description": "Orchestrate sandboxed coding agents in TypeScript with sandcastle.run()",
       "language": "TypeScript",
-      "stars": 9667,
-      "pushed_at": "2026-12-28T00:11:30Z",
+      "stars": 9676,
+      "pushed_at": "2026-12-28T17:21:18Z",
       "license": "MIT",
       "branch": "main",
-      "head_sha": "8c95767d28d94acb48e51e058e24c33e305319ea",
+      "head_sha": "07e7d9626187d0c9deb73b7ad4a053057716d583",
       "fork": false,
-      "size_kb": 9273,
-      "_change_key": "8c95767d28d94acb48e51e058e24c33e305319ea"
+      "size_kb": 10026,
+      "_change_key": "07e7d9626187d0c9deb73b7ad4a053057716d583"
     },
     "course-video-manager": {
       "name": "course-video-manager",
       "html_url": "https://github.com/mattpocock/course-video-manager",
       "description": null,
       "language": "TypeScript",
-      "stars": 1009,
-      "pushed_at": "2026-12-28T00:08:47Z",
+      "stars": 1012,
+      "pushed_at": "2026-12-28T16:51:06Z",
       "license": null,
       "branch": "main",
-      "head_sha": "db76158efaf1135ef0ad232c2dfe1be98e5f4507",
+      "head_sha": "d0f34ec798fd023a0ee14a2da69031c7440b3bb1",
       "fork": false,
-      "size_kb": 35089,
-      "_change_key": "db76158efaf1135ef0ad232c2dfe1be98e5f4507"
+      "size_kb": 36633,
+      "_change_key": "d0f34ec798fd023a0ee14a2da69031c7440b3bb1"
     },
     "cookout": {
       "name": "cookout",
@@ -43,27 +43,27 @@
       "description": null,
       "language": "TypeScript",
       "stars": 545,
-      "pushed_at": "2026-12-27T22:30:35Z",
+      "pushed_at": "2026-12-28T18:44:37Z",
       "license": "MIT",
       "branch": "main",
-      "head_sha": "36721cab70b0d971708b6e7c75e9d23a2df6ff54",
+      "head_sha": "c43510dcf787eef65f2acd4e86373e582f6bcc01",
       "fork": false,
-      "size_kb": 32888,
-      "_change_key": "36721cab70b0d971708b6e7c75e9d23a2df6ff54"
+      "size_kb": 33072,
+      "_change_key": "c43510dcf787eef65f2acd4e86373e582f6bcc01"
     },
     "skills": {
       "name": "skills",
       "html_url": "https://github.com/mattpocock/skills",
       "description": "Skills for Real Engineers. Straight from my .agents directory.",
       "language": "Shell",
-      "stars": 358609,
-      "pushed_at": "2026-12-27T21:34:04Z",
+      "stars": 359448,
+      "pushed_at": "2026-12-28T16:13:44Z",
       "license": "MIT",
       "branch": "main",
-      "head_sha": "a4351dd7ce7ab86cc94a183efb05abaccbae2470",
+      "head_sha": "558baad362af1352fb24c7998d758ba15ed8d581",
       "fork": false,
-      "size_kb": 2776,
-      "_change_key": "a4351dd7ce7ab86cc94a183efb05abaccbae2470"
+      "size_kb": 2767,
+      "_change_key": "558baad362af1352fb24c7998d758ba15ed8d581"
     },
     "cookout-decisions": {
       "name": "cookout-decisions",
@@ -71,13 +71,13 @@
       "description": "Decisions for mattpocock/cookout",
       "language": null,
       "stars": 6,
-      "pushed_at": "2026-12-27T20:59:58Z",
+      "pushed_at": "2026-12-28T09:02:46Z",
       "license": null,
       "branch": "main",
-      "head_sha": "35952616fab809ed97e1ec6af4db43f8ecf4462a",
+      "head_sha": "f696be8c0175155834a1625881bc771a642ed502",
       "fork": false,
       "size_kb": 1,
-      "_change_key": "35952616fab809ed97e1ec6af4db43f8ecf4462a"
+      "_change_key": "f696be8c0175155834a1625881bc771a642ed502"
     },
     "sandcastle-decisions": {
       "name": "sandcastle-decisions",

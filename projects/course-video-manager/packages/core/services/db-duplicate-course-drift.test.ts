@@ -1,3 +1,4 @@
+import { onFixtureBranch } from "../test-utils/fixture-branch.js";
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { Effect, Layer } from "effect";
 import { CourseOperationsService } from "./db-course-operations.server.js";
@@ -68,7 +69,6 @@ describe("duplicateCourse — schema-drift guard", () => {
         "lineageId",
         "archived",
         "createdAt",
-        "dependencies",
       ],
     },
     video: {
@@ -258,7 +258,6 @@ describe("duplicateCourse — schema-drift guard", () => {
         description: "Lesson Description",
         icon: "rocket",
         priority: 5,
-        dependencies: ["dep-a", "dep-b"],
         authoringStatus: "in-progress",
         optional: true,
         order: 7,
@@ -353,10 +352,12 @@ describe("duplicateCourse — schema-drift guard", () => {
     const result = await run(
       Effect.gen(function* () {
         const courseOps = yield* CourseOperationsService;
-        return yield* courseOps.duplicateCourse({
-          sourceCourseId: course!.id,
-          name: "Coverage Dup",
-        });
+        return yield* onFixtureBranch(
+          courseOps.duplicateCourse({
+            sourceCourseId: course!.id,
+            name: "Coverage Dup",
+          })
+        );
       })
     );
 

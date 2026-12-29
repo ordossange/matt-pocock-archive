@@ -105,6 +105,9 @@ const courseService = (client: RpcClient) =>
     updateCourseRole: rpcMethod((json) =>
       client.rpc.course.updateCourseRole.$post({ json })
     ),
+    setCourseSettings: rpcMethod((json) =>
+      client.rpc.course.setCourseSettings.$post({ json })
+    ),
     getFootageByRole: rpcMethod((json) =>
       client.rpc.course.getFootageByRole.$post({ json })
     ),
@@ -138,11 +141,12 @@ const commitService = (client: RpcClient) =>
       client.rpc.commit.getCommitWithSections.$post({ json })
     ),
     getDraft: rpcMethod((json) => client.rpc.commit.getDraft.$post({ json })),
+    getTree: rpcMethod((json) => client.rpc.commit.getTree.$post({ json })),
     commitDraft: rpcMethod((json) =>
       client.rpc.commit.commitDraft.$post({ json })
     ),
-    revertHeadCommit: rpcMethod((json) =>
-      client.rpc.commit.revertHeadCommit.$post({ json })
+    revertCommit: rpcMethod((json) =>
+      client.rpc.commit.revertCommit.$post({ json })
     ),
     findDraftSuccessor: rpcMethod((json) =>
       client.rpc.commit.findDraftSuccessor.$post({ json })

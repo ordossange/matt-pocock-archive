@@ -20,10 +20,12 @@ import { VideoOperationsService } from "@/services/db-video-operations.server";
 import { CourseMemberOperationsService } from "@cvm/core/services/db-course-member-operations.server";
 import { EditLogService } from "@cvm/core/services/edit-log.server";
 import type { TestDb } from "@/test-utils/test-db";
+import { landOnMain } from "@/test-utils/fixture-branch";
 import type { RemoteServices } from "./rpc-layer";
 import { seedWrite, type WriteSeed } from "./cli-write-test-harness";
 
 export interface World extends WriteSeed {
+  db: TestDb;
   draftId: string;
   clipId: string;
   chapterId: string;
@@ -135,6 +137,7 @@ export const buildWorld = (db: TestDb) =>
     );
     return {
       ...s,
+      db,
       draftId: draft.id,
       clipId: clip.id,
       chapterId: chapter.id,
@@ -148,6 +151,18 @@ export const buildWorld = (db: TestDb) =>
       snapshotHash: snapshot.contentHash,
       shortId: short.id,
     } satisfies World;
+  });
+
+export const commitOnMain = (w: World, name: string) =>
+  Effect.gen(function* () {
+    const commits = yield* CommitOperationsService;
+    const { commit } = yield* commits.commitDraft({
+      courseId: w.courseId,
+      name,
+      description: "",
+    });
+    yield* Effect.promise(() => landOnMain(w.db, w.courseId, commit.id));
+    return commit;
   });
 
 export type Write = {
@@ -192,9 +207,9 @@ export const WRITES: Record<string, Write> = {
       e.recordVideoFileEdit(w.lessonVideoId, "create")
     ),
   },
-  "/rpc/course/setPlacement": {
+  "/rpc/course/setBox": {
     write: call(PlanningDiagramOperationsService, (p, w) =>
-      p.setPlacement(w.courseId, "lesson", w.lessonId, { x: 1, y: 2 })
+      p.setBox(w.courseId, "lesson", w.lessonId, { x: 1, y: 2 })
     ),
   },
   "/rpc/course/setSectionColour": {
@@ -205,6 +220,11 @@ export const WRITES: Record<string, Write> = {
   "/rpc/course/updateCourseRole": {
     write: call(CourseOperationsService, (c, w) =>
       c.updateCourseRole({ repoId: w.courseId, role: "internal" })
+    ),
+  },
+  "/rpc/course/setCourseSettings": {
+    write: call(CourseOperationsService, (c, w) =>
+      c.setCourseSettings({ repoId: w.courseId, agentsMayMerge: true })
     ),
   },
   "/rpc/course-member/addMember": { write: addMember },
@@ -229,15 +249,21 @@ export const WRITES: Record<string, Write> = {
       c.commitDraft({ courseId: w.courseId, name: "v1", description: "" })
     ),
   },
-  "/rpc/commit/revertHeadCommit": {
-    setup: call(CommitOperationsService, (c, w) =>
+  "/rpc/commit/revertCommit": {
+    setup: (w) =>
       Effect.zipRight(
-        c.commitDraft({ courseId: w.courseId, name: "v1", description: "" }),
-        c.commitDraft({ courseId: w.courseId, name: "v2", description: "" })
-      )
-    ),
+        commitOnMain(w, "v1"),
+        Effect.zipRight(
+          call(lessons, (l) =>
+            l.updateSectionTitle(w.draftSectionId, "01-changed", "unchecked")
+          )(w),
+          commitOnMain(w, "v2")
+        )
+      ),
     write: call(CommitOperationsService, (c, w) =>
-      c.revertHeadCommit({ courseId: w.courseId })
+      Effect.flatMap(c.getCommits(w.courseId), ([head]) =>
+        c.revertCommit(head?.id ?? "")
+      )
     ),
   },
   "/rpc/section/createSections": {

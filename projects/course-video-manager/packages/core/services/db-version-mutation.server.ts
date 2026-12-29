@@ -18,13 +18,12 @@ import { isCommit, type Commit, type WithMaker } from "./commit.js";
 import { ActingUser } from "./acting-user.js";
 import { withDbTransaction } from "./with-db-transaction.server.js";
 import { recordEdit } from "./edit-log.server.js";
-import { authorize, authorizeBranch } from "./authorize.server.js";
-import { openBranchNamed } from "./branch-lookup.server.js";
-import { isMainDraftRow } from "./draft-row.js";
-import { reportLanding, targetBranch } from "./target-branch.js";
-import { MAIN_BRANCH_NAME } from "./commit.js";
-import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
-import { Effect, Option } from "effect";
+import { authorizeBranch } from "./authorize.server.js";
+import { targetDraftOf } from "./branch-lookup.server.js";
+import { isInHistoryOf } from "./commit-ancestry.server.js";
+import { reportLanding } from "./target-branch.js";
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { Effect } from "effect";
 
 export type CommitDraftInput = {
   courseId: string;
@@ -55,20 +54,9 @@ export const lockCourseForVersionMutation = (
 
 const branchToCommit = (transaction: Database, courseId: string) =>
   Effect.gen(function* () {
-    const target = yield* targetBranch;
-    if (Option.isSome(target)) {
-      const on = yield* openBranchNamed(
-        transaction,
-        courseId,
-        target.value.name
-      );
-      if (on.branch.name !== MAIN_BRANCH_NAME) {
-        yield* authorizeBranch(transaction, "branch.edit", on.branch);
-        return on;
-      }
-    }
-    yield* authorize(transaction, "commit.create", courseId);
-    return null;
+    const on = yield* targetDraftOf(transaction, courseId);
+    yield* authorizeBranch(transaction, "branch.edit", on.branch);
+    return on;
   });
 
 const pendingMerge = (
@@ -103,22 +91,30 @@ const pendingMerge = (
 
 const completeMerge = (
   transaction: Database,
-  branchId: string,
+  branch: { id: string; headCommitId: string | null },
   commitId: string,
   mergedCommitId: string
 ) =>
   Effect.gen(function* () {
-    yield* makeDbCall(() =>
-      transaction
-        .insert(commitParents)
-        .values({ commitId, parentId: mergedCommitId, position: 1 })
+    const branchId = branch.id;
+    const alreadyIn = yield* isInHistoryOf(
+      transaction,
+      mergedCommitId,
+      branch.headCommitId
     );
-    yield* makeDbCall(() =>
-      transaction
-        .update(branches)
-        .set({ mergeBaseCommitId: mergedCommitId })
-        .where(eq(branches.id, branchId))
-    );
+    if (!alreadyIn) {
+      yield* makeDbCall(() =>
+        transaction
+          .insert(commitParents)
+          .values({ commitId, parentId: mergedCommitId, position: 1 })
+      );
+      yield* makeDbCall(() =>
+        transaction
+          .update(branches)
+          .set({ mergeBaseCommitId: mergedCommitId })
+          .where(eq(branches.id, branchId))
+      );
+    }
     yield* makeDbCall(() =>
       transaction
         .update(conflicts)
@@ -184,16 +180,12 @@ export const commitDraftThen = <A, E, B, E2>(
       const maker = yield* ActingUser;
       yield* lockCourseForVersionMutation(transaction, input.courseId);
       const on = yield* branchToCommit(transaction, input.courseId);
-      const merging = on === null ? null : yield* pendingMerge(transaction, on);
+      const merging = yield* pendingMerge(transaction, on);
       const [draft] = yield* makeDbCall(() =>
         transaction
           .select({ id: commits.id })
           .from(commits)
-          .where(
-            on === null
-              ? and(eq(commits.repoId, input.courseId), isMainDraftRow)
-              : eq(commits.id, on.draftId)
-          )
+          .where(eq(commits.id, on.draftId))
           .for("update")
       );
       if (!draft) {
@@ -221,20 +213,9 @@ export const commitDraftThen = <A, E, B, E2>(
         });
       }
       const parent =
-        on === null
-          ? yield* makeDbCall(() =>
-              transaction.query.commits.findFirst({
-                where: and(
-                  eq(commits.repoId, input.courseId),
-                  ne(commits.commitState, "draft")
-                ),
-                orderBy: desc(commits.createdAt),
-                columns: { id: true },
-              })
-            )
-          : on.branch.headCommitId === null
-            ? undefined
-            : { id: on.branch.headCommitId };
+        on.branch.headCommitId === null
+          ? undefined
+          : { id: on.branch.headCommitId };
       const [row] = yield* makeDbCall(() =>
         transaction
           .insert(commits)
@@ -244,7 +225,7 @@ export const commitDraftThen = <A, E, B, E2>(
             description: input.description,
             commitState: "committed",
             madeById: maker.id,
-            ...(on === null ? {} : { branchId: on.branch.id }),
+            branchId: on.branch.id,
           })
           .returning()
       );
@@ -264,8 +245,8 @@ export const commitDraftThen = <A, E, B, E2>(
         commitId: row.id,
         parentCommitId: parent?.id ?? null,
       });
-      if (on !== null && merging !== null) {
-        yield* completeMerge(transaction, on.branch.id, row.id, merging);
+      if (merging !== null) {
+        yield* completeMerge(transaction, on.branch, row.id, merging);
       }
       yield* makeDbCall(() =>
         transaction
@@ -273,7 +254,7 @@ export const commitDraftThen = <A, E, B, E2>(
           .set({ hasChanges: false })
           .where(eq(commits.id, draft.id))
       );
-      yield* reportLanding(on?.branch.name ?? MAIN_BRANCH_NAME);
+      yield* reportLanding(on.branch.name);
       const afterCommit = yield* after(transaction, row);
       const commit = { ...row, madeBy: { id: maker.id, name: maker.name } };
       return { ...copied, commit, after: afterCommit };

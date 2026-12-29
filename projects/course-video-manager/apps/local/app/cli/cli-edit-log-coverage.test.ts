@@ -13,6 +13,8 @@ import { generateApiToken } from "@cvm/core/lib/api-token.server";
 import { nowMs, toDate } from "@/packages/clock";
 import { buildRemoteLayer } from "./cli-remote-test-harness";
 import type { RemoteServices } from "./rpc-layer";
+import { CliBranch } from "./branch-flag";
+import { FIXTURE_BRANCH } from "./cli-fixture-branch";
 import {
   buildWorld,
   PERSON,
@@ -43,13 +45,13 @@ const READS = new Set(
     "edit-log/listEdits search/search",
     "course/getCourses course/getArchivedCourses course/getVersionGraph",
     "course/getCourseById course/getCourseWithSlimClipsById",
-    "course/getPlanningDiagram course/listPlacements course/getPlacement",
+    "course/getPlanningDiagram course/listDiagramLayout course/getLayoutRow",
     "course/getFootageByRole course/getActiveTimeByActivity",
     "course/getVideoTranscripts course-member/listMembers",
     "commit/getDraftAndCommits commit/getDraftOrCommitById",
     "commit/getVersionWithSections commit/resolveEntityRef commit/getCommits",
     "commit/getCommitById commit/getCommitWithSections commit/getDraft",
-    "commit/findDraftSuccessor",
+    "commit/findDraftSuccessor commit/getTree",
     "section/getSectionsByDraftOrCommitId section/getSectionWithHierarchyById",
     "learning-goal/listLearningGoalsByVersionId",
     "learning-goal/listLearningGoalsBySectionId",
@@ -120,7 +122,12 @@ const actAsMatt = async () => {
 const editCount = async () => (await testDb.select().from(schema.edits)).length;
 
 const run = <A, E>(effect: Effect.Effect<A, E, RemoteServices>) =>
-  Effect.runPromise(effect.pipe(Effect.provide(layer)));
+  Effect.runPromise(
+    effect.pipe(
+      Effect.locally(CliBranch, { name: FIXTURE_BRANCH, echoes: [] }),
+      Effect.provide(layer)
+    )
+  );
 
 describe("Edit Log coverage", () => {
   it("names every RPC route exactly once as a write, an unrecorded write, or a read", () => {

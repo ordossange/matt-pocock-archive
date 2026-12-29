@@ -30,9 +30,11 @@ import {
   MAIN_BRANCH,
   type EditAction,
   type EditEntityKind,
+  editEntityKindOf,
 } from "../db/schema-edit.js";
 import { toDate } from "../features/time/clock.js";
 import { ActingUser } from "./acting-user.js";
+import { RunningJob } from "./running-job.js";
 import { UnknownDBServiceError } from "./db-service-errors.js";
 import { DrizzleService, type Database } from "./drizzle-service.server.js";
 
@@ -44,7 +46,7 @@ const tryDb = <A>(fn: () => Promise<A>) =>
 
 export type RowEditKind = Exclude<
   EditEntityKind,
-  "placement" | "branch-editor"
+  "diagram-layout" | "branch-editor"
 >;
 
 export type EditTarget =
@@ -53,7 +55,7 @@ export type EditTarget =
       readonly id: string;
     }
   | {
-      readonly kind: "placement";
+      readonly kind: "diagram-layout";
       readonly lineage: string;
       readonly courseId: string;
     }
@@ -66,6 +68,7 @@ export type EditTarget =
 export type RecordEditInput = EditTarget & {
   readonly action: EditAction;
   readonly commitId?: string | null;
+  readonly note?: string | null;
 };
 
 interface Resolved {
@@ -150,7 +153,7 @@ const resolveTarget = (
   db: Database,
   target: EditTarget
 ): Effect.Effect<Resolved | undefined, UnknownDBServiceError> => {
-  if (target.kind === "placement") {
+  if (target.kind === "diagram-layout") {
     return Effect.succeed({
       lineage: target.lineage,
       courseId: target.courseId,
@@ -419,6 +422,7 @@ export const recordEdit = Effect.fn("recordEdit")(function* (
   }
   const resolved = yield* resolveTarget(db, input);
   if (resolved === undefined) return;
+  const job = yield* Effect.serviceOption(RunningJob);
   yield* tryDb(() =>
     db.insert(edits).values({
       userId: user.id,
@@ -428,6 +432,8 @@ export const recordEdit = Effect.fn("recordEdit")(function* (
       entityLineage: resolved.lineage,
       action: input.action,
       commitId: input.commitId ?? null,
+      note: input.note ?? null,
+      jobId: Option.getOrNull(Option.map(job, (j) => j.id)),
     })
   );
 });
@@ -511,6 +517,7 @@ export interface EditLogEntry {
   readonly action: EditAction;
   readonly commitId: string | null;
   readonly jobId: string | null;
+  readonly note: string | null;
   readonly backfilled: boolean;
 }
 
@@ -551,11 +558,12 @@ export const createEditLogOperations = (db: Database) => {
       user,
       courseId: edit.courseId,
       branch: edit.branch,
-      kind: edit.entityKind,
+      kind: editEntityKindOf(edit.entityKind),
       lineage: edit.entityLineage,
       action: edit.action,
       commitId: edit.commitId,
       jobId: edit.jobId,
+      note: edit.note,
       backfilled: edit.backfilled,
     }));
   });

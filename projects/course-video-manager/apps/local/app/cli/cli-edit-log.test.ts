@@ -5,6 +5,7 @@ import * as schema from "@/db/schema";
 import { ClipOperationsService } from "@/services/db-clip-operations.server";
 import { DrizzleService } from "@/services/drizzle-service.server";
 import { ActingUser } from "@cvm/core/services/acting-user";
+import type { EditEntityKind } from "@cvm/core/db/schema-edit";
 import {
   createTestDb,
   truncateAllTables,
@@ -19,6 +20,7 @@ import {
   type RunResult,
   type WriteSeed,
 } from "./cli-write-test-harness";
+import { landOnMain } from "@/test-utils/fixture-branch";
 
 let testDb: TestDb;
 let seedLayer: Layer.Layer<ClipOperationsService | ActingUser>;
@@ -39,7 +41,7 @@ beforeEach(async () => {
   s = await seedWrite(testDb);
 });
 
-type Kind = (typeof schema.edits.$inferSelect)["entityKind"];
+type Kind = EditEntityKind;
 type Action = (typeof schema.edits.$inferSelect)["action"];
 
 const firstOf = async <T>(rows: Promise<T[]>): Promise<T> => {
@@ -120,7 +122,7 @@ const lineageOf = async (kind: Kind, id: string): Promise<string> => {
     case "thumbnail":
     case "video-file":
     case "learning-goal-dependency":
-    case "placement":
+    case "diagram-layout":
     case "branch":
     case "branch-editor":
       throw new Error(
@@ -174,7 +176,7 @@ const write = async (
     expect.objectContaining({
       userId: "user_matt_legacy",
       courseId: s.courseId,
-      branch: "main",
+      branch: "draft",
       entityKind: expected.kind,
       entityLineage: await lineageOf(expected.kind, id),
       action: expected.action,
@@ -457,22 +459,21 @@ describe("cvm edit-log: each Draft write records exactly one Edit", () => {
     ]);
 
     await run(["lesson", "update", "--title", "Changed", s.lessonId]);
-    await run(["course", "commit", "--name", "v2", s.courseId]);
+    const v2 = idOf(
+      (await run(["course", "commit", "--name", "v2", s.courseId])).stdout
+    );
+    await landOnMain(testDb, s.courseId, v2);
 
-    const revertEdits = await editsMadeBy([
-      "course",
-      "revert",
-      "--yes",
-      s.courseId,
-    ]);
-    expect(revertEdits.result.stderr).toBe("");
-    expect(revertEdits.added).toEqual([
+    const revertEdits = await editsMadeBy(["commit", "revert", v2]);
+    expect(revertEdits.result.exitCode, revertEdits.result.stderr).toBe(0);
+    expect(revertEdits.added).toContainEqual(
       expect.objectContaining({
         entityKind: "commit",
+        entityLineage: v2,
         action: "revert",
         courseId: s.courseId,
-      }),
-    ]);
+      })
+    );
   });
 
   it("records nothing for a write that fails", async () => {

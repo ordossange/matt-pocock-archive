@@ -9,6 +9,7 @@ import { readinessCmd } from "./course-readiness";
 import { graphCmd } from "./course-graph";
 import { validateCmd } from "./course-validate";
 import { updateCmd } from "./course-update";
+import { setCmd } from "./course-set";
 import { memberCmd } from "./course-member";
 import { CourseOperationsService } from "@/services/db-course-operations.server";
 import { CommitOperationsService } from "@/services/db-commit-operations.server";
@@ -113,9 +114,9 @@ const getCmd = Command.make("get", { ids }, ({ ids }) =>
           );
         if (course === undefined) return undefined;
 
-        const draft = yield* commitSvc.getDraft(cid);
-        const sections = draft
-          ? (yield* commitSvc.getVersionWithSections(draft.id)).sections.map(
+        const tree = yield* commitSvc.getTree(cid);
+        const sections = tree
+          ? (yield* commitSvc.getVersionWithSections(tree.id)).sections.map(
               (s) => ({
                 id: s.id,
                 path: s.path,
@@ -125,7 +126,12 @@ const getCmd = Command.make("get", { ids }, ({ ids }) =>
             )
           : [];
 
-        return { ...course, draftVersionId: draft?.id ?? null, sections };
+        return {
+          ...course,
+          draftVersionId: tree?.commitState === "draft" ? tree.id : null,
+          versionId: tree?.id ?? null,
+          sections,
+        };
       }),
   })
 ).pipe(Command.withDescription(detail(GET_HELP)));
@@ -324,6 +330,7 @@ export const courseCommand = Command.make("course").pipe(
     listCmd,
     getCmd,
     updateCmd,
+    setCmd,
     treeCmd,
     transcriptsCmd,
     graphCmd,

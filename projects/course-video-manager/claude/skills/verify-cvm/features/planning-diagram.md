@@ -13,11 +13,11 @@ colours) is saved per Course in `planning_diagram`.
   `New learning goal` button (a new goal has no Lesson). Then each Section,
   its Lessons in order, and under each Lesson its goals with no box. A Lesson
   with no box is a dashed, draggable row: drag it onto the canvas (or click
-  it) to place its box with those goals inside it. A placed Lesson is listed
-  only while it still has goals with no box, with a filled `Placed` pill.
-  Each listed Lesson has a grip: dragging it lists every Lesson (placed ones
-  too, with `Placed`) and shows a line in the Section's colour where it will
-  land. Let go in its own Section and it takes that place (WRITES the Draft's
+  it) to place its box with those goals inside it. Every Lesson is listed, in
+  Course order: a placed one with a filled `Placed` pill, and clicking it
+  selects its box and brings it into view (placing nothing). Each Lesson has
+  a grip: dragging it shows a line in the Section's colour where it will
+  land, and a placed Lesson's box stays where it is. Let go in its own Section and it takes that place (WRITES the Draft's
   `lesson` order, as `Move Up/Down` does); let go in another Section and it
   moves there, at the line, its goals with it (WRITES the Draft's `lesson`
   section and order, then reads the Draft back: if the Lesson the line was
@@ -61,8 +61,8 @@ colours) is saved per Course in `planning_diagram`.
   `learning_goal.lesson_id`; a drop that changes nothing writes nothing. A
   centre inside two boxes keeps the old Lesson, and so does a goal whose
   Lesson has no box. A goal box is never a child shape of a Lesson box; a
-  goal in a Lesson with a box has its Placement relative to the box, so
-  dragging a Lesson box moves only the box and writes its Placement and its
+  goal in a Lesson with a box has its position relative to the box, so
+  dragging a Lesson box moves only the box and writes its position and its
   goals' (resizing it moves nothing; alt-drag copies only the box). Making, placing, moving or resizing a Lesson box, or its
   automatic grow, puts a goal whose centre it alone now covers in that Lesson,
   and a goal of its Lesson the box leaves behind leaves it, staying where it
@@ -76,16 +76,20 @@ colours) is saved per Course in `planning_diagram`.
   view's, e.g. `Problem`, `Solution`) and it WRITES a `video` row in that
   Lesson through `/api/lessons/:lessonId/add-video`. A title the Lesson
   already has is refused with a toast and the dialog stays open. A box grows
-  (right and down only) so its title, its Videos and every goal of its
-  Lesson whose centre is inside it fit whole. `Remove from Diagram` in its
-  right-click menu takes only the Lesson box off: its goal boxes stay where
-  they are, in their Lesson, and the Lesson is listed in the tray again
-  (Ctrl+Z puts the box back). It WRITES only the layout. `Delete` is refused
-  with a toast while the Lesson has Videos; otherwise it asks, with
-  `Remove from Diagram` as the primary button and a red `Delete Lesson`,
-  which archives the Draft's `lesson` (the course editor's `delete-lesson`)
-  and frees its goals (`learning_goal.lesson_id` cleared): their boxes stay
-  where they are, grey and labelled "No Lesson".
+  (down only) so its title and its Videos fit whole; it never grows for its
+  goals, so dropping a goal across its edge leaves its size alone.
+  `Remove from Diagram` in its right-click menu takes the Lesson box off and
+  its goals out of the Lesson: their boxes stay where they are, grey and
+  labelled "No Lesson", and the Lesson is listed in the tray again (Ctrl+Z
+  puts the box back and its goals in it). It WRITES the layout and
+  `learning_goal.lesson_id`. Deleting a Lesson box any other way always asks
+  first: `Delete` in its menu, the Delete or Backspace key or the toolbar's
+  trash on a selection (alone or with goals), Ctrl+X, or the eraser. The
+  dialog has `Remove from Diagram` (the same as the menu item) as the primary
+  button and a red `Delete Lesson`, which archives the Draft's `lesson` (the
+  course editor's `delete-lesson`) and frees its goals the same way. While
+  the Lesson has Videos, `Delete Lesson` is disabled and the dialog says why.
+  Goals selected with the box are asked about next, in the goal dialog.
   The box's menu has `Move Up` and `Move Down` (swap with its neighbour in
   its Section; left out at either end, as tldraw does with a disabled item)
   and a `Move to Section` submenu of the other Sections by full title (to
@@ -219,7 +223,7 @@ graph` shows it, after a reload too;
   `lesson_id` is null, and their boxes are where they were after a reload;
 - after `learning-goal set-lesson` moves a placed goal to another placed
   Lesson, a refocus draws its box inside the new Lesson's box, with no flag;
-- dragging a Lesson box writes its `planning_placement` row and its goals'
+- dragging a Lesson box writes its `diagram_layout` row and its goals'
   rows (still relative x/y), the goals don't move, and a reload shows them
   where they were;
 - the Ledger shows the server writing only `learning_goal` (renames, Lessons),

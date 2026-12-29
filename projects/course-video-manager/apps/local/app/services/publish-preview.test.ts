@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterEach } from "vitest";
+import { onFixtureBranch, landOnMain } from "@/test-utils/fixture-branch";
 import { ConfigProvider, Effect, Layer } from "effect";
 import { NodeContext } from "@effect/platform-node";
 import { eq } from "drizzle-orm";
@@ -18,6 +19,7 @@ import { VideoOperationsService } from "@/services/db-video-operations.server";
 import { ClipOperationsService } from "@/services/db-clip-operations.server";
 import { LinkAuthOperationsService } from "@/services/db-link-auth-operations.server";
 import { DrizzleService } from "@/services/drizzle-service.server";
+import { BranchOperationsService } from "@cvm/core/services/db-branch-operations.server";
 import { previewRelease } from "@/services/publish-preview.server";
 import { dropboxAuth, lessons } from "@/db/schema";
 import { nowMs, toDate } from "@/packages/clock";
@@ -60,7 +62,8 @@ const setup = async () => {
     LessonSectionOperationsService.Default,
     VideoOperationsService.Default,
     ClipOperationsService.Default,
-    LinkAuthOperationsService.Default
+    LinkAuthOperationsService.Default,
+    BranchOperationsService.Default
   ).pipe(
     Layer.provide(Layer.succeed(DrizzleService, DrizzleService.make(testDb))),
     Layer.merge(NodeContext.layer)
@@ -125,9 +128,12 @@ const setup = async () => {
   const commit = (name: string) =>
     run(
       Effect.flatMap(CommitOperationsService, (ops) =>
-        ops.commitDraft({ courseId, name, description: "" })
+        onFixtureBranch(ops.commitDraft({ courseId, name, description: "" }))
       )
-    ).then(({ commit }) => commit.id);
+    ).then(async ({ commit }) => {
+      await landOnMain(testDb, courseId, commit.id);
+      return commit.id;
+    });
 
   const land = (commitId: string) =>
     run(
@@ -165,9 +171,17 @@ const setup = async () => {
     return { v1, v2, v3 };
   };
 
+  const revert = (commitId: string) =>
+    run(
+      Effect.flatMap(CommitOperationsService, (ops) =>
+        ops.revertCommit(commitId)
+      )
+    );
+
   return {
     ...seeded,
     commit,
+    revert,
     writeReceipt,
     preview,
     landV1RenameInV2MarkReadyInV3,
@@ -229,5 +243,13 @@ describe("previewRelease", () => {
     expect(result?.changelog).toContain(
       "Nothing is live yet: this is the first release."
     );
+  });
+
+  it("previews main's head, not a newer Commit on a revert Branch", async () => {
+    const { landV1RenameInV2MarkReadyInV3, revert, preview } = await setup();
+    const { v3 } = await landV1RenameInV2MarkReadyInV3();
+    await revert(v3);
+
+    expect(await preview()).toMatchObject({ headCommitId: v3 });
   });
 });

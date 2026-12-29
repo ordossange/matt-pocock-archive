@@ -1,3 +1,4 @@
+import { landOnMain, onFixtureBranch } from "@/test-utils/fixture-branch";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -180,12 +181,17 @@ const edit = (thumbnailId: string, overrides: Partial<ThumbnailEdit> = {}) =>
     }).pipe(Effect.provide(ActingUser.test))
   );
 
-const commit = (courseId: string, name: string) =>
-  run(
-    Effect.flatMap(CommitOperationsService, (ops) =>
-      ops.commitDraft({ courseId, name, description: "" })
+const commit = async (courseId: string, name: string) => {
+  const { commit: made } = await run(
+    onFixtureBranch(
+      Effect.flatMap(CommitOperationsService, (ops) =>
+        ops.commitDraft({ courseId, name, description: "" })
+      )
     )
-  ).then(({ commit }) => commit);
+  );
+  await landOnMain(testDb, courseId, made.id);
+  return made;
+};
 
 const thumbnailsIn = async (commitId: string, lineageId: string) => {
   const rows = await testDb
@@ -263,22 +269,29 @@ describe("Editing a Thumbnail", () => {
 
   it("lets a Revert restore the image the Commit had", async () => {
     const { course, video, thumbnail } = await seedDraftThumbnail();
-    const draftId = only(
-      await testDb
-        .select({ id: schema.commits.id })
-        .from(schema.commits)
-        .where(eq(schema.commits.repoId, course.id))
-    ).id;
     await commit(course.id, "v1");
     await edit(thumbnail.id);
     const v2 = await commit(course.id, "v2");
 
-    await run(
-      Effect.flatMap(CommitOperationsService, (ops) =>
-        ops.revertHeadCommit({ courseId: course.id, commitId: v2.id })
-      )
+    const { branch } = await run(
+      Effect.flatMap(CommitOperationsService, (ops) => ops.revertCommit(v2.id))
     );
 
+    const draftId = only(
+      await testDb
+        .select({ id: schema.commits.id })
+        .from(schema.commits)
+        .innerJoin(
+          schema.branches,
+          eq(schema.branches.id, schema.commits.branchId)
+        )
+        .where(
+          and(
+            eq(schema.branches.name, branch),
+            eq(schema.commits.commitState, "draft")
+          )
+        )
+    ).id;
     const restored = only(await thumbnailsIn(draftId, video.lineageId));
     expect(imagesOf(restored)).toEqual(V1);
   });

@@ -7,6 +7,7 @@ import { CommitOperationsService } from "@/services/db-commit-operations.server"
 import { DrizzleService } from "@/services/drizzle-service.server";
 import { nowMs, toDate } from "@/packages/clock";
 import * as schema from "@/db/schema";
+import { landOnMain } from "@/test-utils/fixture-branch";
 import {
   createTestDb,
   truncateAllTables,
@@ -80,6 +81,18 @@ const videoTitle = async () => {
   return video?.title;
 };
 
+const editDraft = (person: string) =>
+  asMatt([
+    "branch",
+    "editor",
+    "add",
+    "--course",
+    s.courseId,
+    "--person",
+    person,
+    "draft",
+  ]);
+
 const editCount = async () => (await testDb.select().from(schema.edits)).length;
 
 const expectNotAllowed = (
@@ -108,7 +121,7 @@ describe("cvm course member", () => {
       s.lessonVideoId,
     ]);
 
-    expectNotAllowed(result, { action: "draft.edit", courseId: s.courseId });
+    expectNotAllowed(result, { action: "branch.edit", courseId: s.courseId });
     expect(await videoTitle()).toBe(titleBefore);
     expect(await editCount()).toBe(editsBefore);
   });
@@ -123,6 +136,7 @@ describe("cvm course member", () => {
       "--can-merge",
       s.courseId,
     ]);
+    await editDraft("ada");
 
     const update = await asRobot([
       "video",
@@ -166,16 +180,16 @@ describe("cvm course member", () => {
     );
     expectNotAllowed(
       await asRobot(["course", "commit", "--name", "v1", s.courseId]),
-      { action: "commit.create", courseId: null }
+      { action: "branch.edit", courseId: null }
     );
   });
 
-  it("keeps Commit to Can Merge, and work outside any Course to Admins", async () => {
+  it("lets a Branch Editor Commit the Branch without Can Merge, and keeps work outside any Course to Admins", async () => {
     await asMatt(["course", "member", "add", "--person", "ada", s.courseId]);
-    expectNotAllowed(
-      await asRobot(["course", "commit", "--name", "v1", s.courseId]),
-      { action: "commit.create", courseId: s.courseId }
-    );
+    await editDraft("ada");
+    expect(
+      (await asRobot(["course", "commit", "--name", "v1", s.courseId])).exitCode
+    ).toBe(0);
 
     await asMatt([
       "course",
@@ -199,7 +213,7 @@ describe("cvm course member", () => {
     );
   });
 
-  it("Publish needs Can Publish", async () => {
+  it("an Agent Publishes only with its owner's Can Publish, on a Course whose Agents may merge", async () => {
     await asMatt([
       "course",
       "member",
@@ -209,9 +223,11 @@ describe("cvm course member", () => {
       "--can-merge",
       s.courseId,
     ]);
+    await editDraft("ada");
     const commit = one<{ id: string }>(
       (await asRobot(["course", "commit", "--name", "v1", s.courseId])).stdout
     );
+    await landOnMain(testDb, s.courseId, commit.id);
     const robot: User = {
       id: "user_ada_robot",
       name: "ada/robot",
@@ -249,6 +265,12 @@ describe("cvm course member", () => {
       "yes",
       s.courseId,
     ]);
+    expect(await Effect.runPromise(Effect.flip(startPublish))).toMatchObject({
+      _tag: "NotAllowedError",
+      action: "publish",
+    });
+
+    await asMatt(["course", "set", "--agents-may-merge", "on", s.courseId]);
     const started = await Effect.runPromise(startPublish);
     expect(started.commit.id).toBe(commit.id);
   });

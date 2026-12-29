@@ -1,10 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
 import {
   chapterLearningGoals,
   clipMockupComments,
   learningGoalDependencies,
-  lessons,
 } from "../db/schema.js";
 import { replaceClipChildren } from "./copy-child-rows.js";
 import { insertVideoChildren } from "./db-version-copy.server.js";
@@ -25,7 +24,7 @@ import {
 import { loadTreeSnapshot } from "./tree-snapshot.server.js";
 import {
   tryDb,
-  OWNED_FIELDS,
+  isOwnedField,
   isClipChildField,
   EDIT_KIND,
   updateRow,
@@ -172,7 +171,7 @@ const replaceOwnedFields = (tx: Database, plan: Plan, written: TreeSnapshot) =>
       if (held === undefined || side === undefined) continue;
       const differing = Object.keys(entity.fields).filter(
         (field) =>
-          OWNED_FIELDS.has(field) &&
+          isOwnedField(entity.kind, field) &&
           entity.fields[field] !== held.fields[field] &&
           entity.fields[field] === side.fields[field]
       );
@@ -244,7 +243,6 @@ const writeRelations = (tx: Database, plan: Plan, written: TreeSnapshot) =>
     const removed = [...have]
       .filter(([key]) => !want.has(key))
       .map(([, r]) => r);
-    const lessonsTouched = new Set<string>();
     for (const r of [...removed, ...added]) {
       const isAdd = added.includes(r);
       if (r.kind === "learningGoalDependency") {
@@ -265,7 +263,7 @@ const writeRelations = (tx: Database, plan: Plan, written: TreeSnapshot) =>
                   )
                 )
         );
-      } else if (r.kind === "chapterLearningGoal") {
+      } else {
         const chapterId = idOf("chapter", r.from);
         const learningGoalId = idOf("learningGoal", r.to);
         if (chapterId === undefined || learningGoalId === undefined) continue;
@@ -283,34 +281,14 @@ const writeRelations = (tx: Database, plan: Plan, written: TreeSnapshot) =>
                   )
                 )
         );
-      } else {
-        lessonsTouched.add(r.from);
       }
-    }
-    for (const lesson of lessonsTouched) {
-      const id = idOf("lesson", lesson);
-      if (id === undefined) continue;
-      const dependencies = [...want.values()]
-        .filter((r) => r.kind === "lessonDependency" && r.from === lesson)
-        .flatMap((r) => {
-          const to = idOf("lesson", r.to);
-          return to === undefined ? [] : [to];
-        });
-      yield* tryDb(() =>
-        tx
-          .update(lessons)
-          .set({ dependencies, rev: sql`${lessons.rev} + 1` })
-          .where(eq(lessons.id, id))
-      );
     }
   });
 
 const relationOwner = (r: TreeRelation): readonly [TreeEntityKind, string] =>
   r.kind === "learningGoalDependency"
     ? ["learningGoal", r.from]
-    : r.kind === "lessonDependency"
-      ? ["lesson", r.from]
-      : ["chapter", r.from];
+    : ["chapter", r.from];
 
 const recordMergeEdits = (
   tx: Database,
@@ -370,23 +348,33 @@ export const applyMergedTree = Effect.fn("applyMergedTree")(function* (
   input: ApplyMergedTreeInput
 ) {
   yield* requireDraft(tx, input.draftId);
-  const source = yield* loadSource(tx, input.theirsVersionId);
-  const plan: Plan = { ...input, source };
-  const ids = createIds(input.ours);
-  yield* archiveAndSetAside(tx, liveByKey(input.ours), liveByKey(input.merged));
-  const newChildren = yield* upsertEntities(tx, plan, ids);
-  yield* insertChildren(tx, plan, newChildren);
-  const placed = yield* loadTreeSnapshot(tx, input.draftId);
-  yield* replaceOwnedFields(tx, plan, placed);
-  yield* writeRelations(tx, plan, placed);
-  const written = yield* loadTreeSnapshot(tx, input.draftId);
-  const left = diffTrees(input.merged, written);
-  if (left.length > 0) {
-    return yield* Effect.die(
-      new Error(
-        `The Merge writer left the Draft unlike the merged tree: ${JSON.stringify(left.slice(0, 5))}`
-      )
-    );
-  }
-  return { edits: yield* recordMergeEdits(tx, input.ours, written) };
+  return yield* applyMergeCommitTree(tx, input);
 });
+
+export const applyMergeCommitTree = Effect.fn("applyMergeCommitTree")(
+  function* (tx: Database, input: ApplyMergedTreeInput) {
+    const source = yield* loadSource(tx, input.theirsVersionId);
+    const plan: Plan = { ...input, source };
+    const ids = createIds(input.ours);
+    yield* archiveAndSetAside(
+      tx,
+      liveByKey(input.ours),
+      liveByKey(input.merged)
+    );
+    const newChildren = yield* upsertEntities(tx, plan, ids);
+    yield* insertChildren(tx, plan, newChildren);
+    const placed = yield* loadTreeSnapshot(tx, input.draftId);
+    yield* replaceOwnedFields(tx, plan, placed);
+    yield* writeRelations(tx, plan, placed);
+    const written = yield* loadTreeSnapshot(tx, input.draftId);
+    const left = diffTrees(input.merged, written);
+    if (left.length > 0) {
+      return yield* Effect.die(
+        new Error(
+          `The Merge writer left the Draft unlike the merged tree: ${JSON.stringify(left.slice(0, 5))}`
+        )
+      );
+    }
+    return { edits: yield* recordMergeEdits(tx, input.ours, written) };
+  }
+);

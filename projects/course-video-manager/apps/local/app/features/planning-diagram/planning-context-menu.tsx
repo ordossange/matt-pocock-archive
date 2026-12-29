@@ -202,7 +202,7 @@ function LessonBoxMenu({
             id="planning-delete-lesson"
             label="Delete"
             iconLeft={menuIcon(STANDARD_ACTIONS.delete.icon)}
-            onSelect={() => runtime.lessonDeletion.ask(target.shapeId)}
+            onSelect={() => runtime.lessonDeletion.ask([target.shapeId])}
           />
         )}
       </TldrawUiMenuGroup>
@@ -466,14 +466,6 @@ function GoalBoxMenu({
             label="Accept Rename"
             iconLeft={menuIcon(Check)}
             onSelect={() => runtime.acknowledgeRename(target.shapeId)}
-          />
-        )}
-        {target.deleted && (
-          <TldrawUiMenuItem
-            id="planning-restore-goal"
-            label="Restore to Database"
-            iconLeft={menuIcon(STANDARD_ACTIONS.unarchive.icon)}
-            onSelect={() => runtime.restoreBox(target.shapeId)}
           />
         )}
         {target.sectionId !== null && (

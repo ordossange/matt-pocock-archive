@@ -19,10 +19,8 @@ import { copiedVoice } from "../features/clip-mockups/voice-status.js";
 import { assertCopyComplete } from "./version-copy-check.server.js";
 import {
   commitDraft as commitDraftTransaction,
-  commitDraftThen,
   type CommitDraftInput,
 } from "./db-version-mutation.server.js";
-import { startPublishIn } from "./db-version-lifecycle.server.js";
 import {
   copyClipMockupCommentValues,
   newIdsFor,
@@ -37,10 +35,6 @@ import {
   learningGoalsToCopy,
   insertInChunks,
 } from "./copy-child-rows.js";
-import {
-  copiedLessonDependencies,
-  lessonDependencyCopyFor,
-} from "./lesson-dependency-copy.js";
 import { sourcesOfCopiedThumbnail } from "../lib/thumbnail-diagram-sources.js";
 
 const makeDbCall = <T>(fn: () => Promise<T>) =>
@@ -298,9 +292,6 @@ export const copyVersionIntoCommit = (
     const goalIds = newIdsFor(sourceGoals);
     const sourceLessons = sourceSections.flatMap((section) => section.lessons);
     const lessonIds = newIdsFor(sourceLessons);
-    const lessonDependencyCopy = yield* makeDbCall(() =>
-      lessonDependencyCopyFor(transaction, sourceLessons, lessonIds)
-    );
     const links: GoalLinkValues[] = [];
 
     for (const sourceSection of sourceSections) {
@@ -336,10 +327,6 @@ export const copyVersionIntoCommit = (
               description: sourceLesson.description,
               icon: sourceLesson.icon,
               priority: sourceLesson.priority,
-              dependencies: copiedLessonDependencies(
-                sourceLesson.dependencies,
-                lessonDependencyCopy
-              ),
               authoringStatus: sourceLesson.authoringStatus,
               optional: sourceLesson.optional,
             })
@@ -439,21 +426,5 @@ export const createVersionCopyOps = (db: Database) => {
     return yield* commitDraftTransaction(db, input, copyVersionIntoCommit);
   });
 
-  const commitDraftAndStartPublish = Effect.fn("commitDraftAndStartPublish")(
-    function* (input: CommitDraftInput) {
-      const { after: started } = yield* commitDraftThen(
-        db,
-        input,
-        copyVersionIntoCommit,
-        (transaction, commit) =>
-          startPublishIn(transaction, {
-            courseId: input.courseId,
-            commitId: commit.id,
-          })
-      );
-      return started;
-    }
-  );
-
-  return { commitDraft, commitDraftAndStartPublish };
+  return { commitDraft };
 };
