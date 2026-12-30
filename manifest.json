@@ -7,7 +7,7 @@
     "blog": "https://aihero.dev",
     "company": "AI Hero"
   },
-  "last_sync": "2026-12-29 09:12:03",
+  "last_sync": "2026-12-30 09:12:58",
   "repos": {
     "sandcastle": {
       "name": "sandcastle",
@@ -28,28 +28,28 @@
       "html_url": "https://github.com/mattpocock/course-video-manager",
       "description": null,
       "language": "TypeScript",
-      "stars": 1012,
-      "pushed_at": "2026-12-28T16:51:06Z",
+      "stars": 1013,
+      "pushed_at": "2026-12-29T03:47:10Z",
       "license": null,
       "branch": "main",
-      "head_sha": "d0f34ec798fd023a0ee14a2da69031c7440b3bb1",
+      "head_sha": "630aad8f643d75803a3841445c54e9a9b81cccb1",
       "fork": false,
-      "size_kb": 36633,
-      "_change_key": "d0f34ec798fd023a0ee14a2da69031c7440b3bb1"
+      "size_kb": 36652,
+      "_change_key": "630aad8f643d75803a3841445c54e9a9b81cccb1"
     },
     "cookout": {
       "name": "cookout",
       "html_url": "https://github.com/mattpocock/cookout",
       "description": null,
       "language": "TypeScript",
-      "stars": 545,
-      "pushed_at": "2026-12-28T18:44:37Z",
+      "stars": 550,
+      "pushed_at": "2026-12-29T12:33:34Z",
       "license": "MIT",
       "branch": "main",
-      "head_sha": "c43510dcf787eef65f2acd4e86373e582f6bcc01",
+      "head_sha": "bd0f064397745b9715fb88990595fec03db6e4b5",
       "fork": false,
-      "size_kb": 33072,
-      "_change_key": "c43510dcf787eef65f2acd4e86373e582f6bcc01"
+      "size_kb": 33169,
+      "_change_key": "bd0f064397745b9715fb88990595fec03db6e4b5"
     },
     "skills": {
       "name": "skills",

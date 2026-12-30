@@ -148,6 +148,7 @@ interface NavLinkParts {
   readonly marked: boolean;
   readonly icon: "inbox" | "people" | "channel";
   readonly menu?: ActionMenuParts;
+  readonly carried?: string;
 }
 
 interface PillParts {
