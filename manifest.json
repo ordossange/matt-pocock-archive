@@ -7,7 +7,7 @@
     "blog": "https://aihero.dev",
     "company": "AI Hero"
   },
-  "last_sync": "2026-12-30 09:12:58",
+  "last_sync": "2026-12-31 14:15:14",
   "repos": {
     "sandcastle": {
       "name": "sandcastle",
@@ -42,14 +42,14 @@
       "html_url": "https://github.com/mattpocock/cookout",
       "description": null,
       "language": "TypeScript",
-      "stars": 550,
-      "pushed_at": "2026-12-29T12:33:34Z",
+      "stars": 553,
+      "pushed_at": "2026-12-31T01:45:20Z",
       "license": "MIT",
       "branch": "main",
-      "head_sha": "bd0f064397745b9715fb88990595fec03db6e4b5",
+      "head_sha": "95d05446b5dae39dab7810d761b9ac15043406e6",
       "fork": false,
-      "size_kb": 33169,
-      "_change_key": "bd0f064397745b9715fb88990595fec03db6e4b5"
+      "size_kb": 32294,
+      "_change_key": "95d05446b5dae39dab7810d761b9ac15043406e6"
     },
     "skills": {
       "name": "skills",
@@ -84,7 +84,7 @@
       "html_url": "https://github.com/mattpocock/sandcastle-decisions",
       "description": "Sandcastle's decision records, as issues",
       "language": null,
-      "stars": 4,
+      "stars": 5,
       "pushed_at": "2026-12-17T10:35:32Z",
       "license": null,
       "branch": "main",
