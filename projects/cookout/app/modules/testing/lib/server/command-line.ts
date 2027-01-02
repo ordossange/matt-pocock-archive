@@ -263,17 +263,20 @@ function watchCookout<During, WatchNeeds>({
 
 interface DevCommand<Line> {
   readonly args: readonly string[];
+  readonly env?: Readonly<Record<string, string>>;
   readonly isReady: (line: unknown) => line is Line;
 }
 
 function startDevCommand<Line>({
   args,
+  env = {},
   isReady,
 }: DevCommand<Line>): Effect.Effect<Started<Line>, never, Needs | Scope.Scope> {
-  return startUntil(exitCodeAfter(devCommandLine(args)), isReady);
+  return startUntil(exitCodeAfter(devCommandLine(args)), isReady, env);
 }
 
 export {
+  serveCommandLine,
   type CliResult,
   type Needs as CommandLineNeeds,
   type ServeProcess,

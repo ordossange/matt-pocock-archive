@@ -1,12 +1,13 @@
-import { Array as Arr, Effect, Option, Record, Schema, String as Str, Stream } from "effect";
+import { Array as Arr, Effect, Option, Record, String as Str, Stream } from "effect";
 import type { BackgroundSessions, LiveDeliveryNeeds, WakeCommand } from "./live-delivery-seam.ts";
-import { home, proxyEnvironment, wakeRunVariable } from "../../../config/server.ts";
+import { home, logname, proxyEnvironment, user, wakeRunVariable } from "../../../config/server.ts";
 import { ChildProcess } from "effect/process";
 import type { InboxItem } from "../../../sdk/index.ts";
 import type { Recovery } from "./session-recovery.ts";
 import type { Registration } from "./registrations.ts";
 import type { RunFailure } from "./wake-run-failure.ts";
 import type { RunPlace } from "./run-place.ts";
+import { agentInboxText } from "./agent-inbox-text.ts";
 
 type Beside = Pick<Woken, "background" | "place" | "registration">;
 
@@ -14,7 +15,7 @@ interface Woken {
   readonly background: Option.Option<BackgroundSessions>;
   readonly items: readonly InboxItem[];
   readonly place: RunPlace;
-  readonly preface: string;
+  readonly promptOf: (inbox: string) => string;
   readonly recovery: Option.Option<Recovery>;
   readonly refusedAsBusy: (output: string) => boolean;
   readonly registration: Registration;
@@ -22,8 +23,6 @@ interface Woken {
 }
 
 const FORCE_KILL_AFTER = "5 seconds";
-
-const encodeLine = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
 function setOnly(entries: readonly (readonly [string, string])[]): Readonly<Record<string, string>> {
   return Record.fromEntries(Arr.filter(entries, ([, value]) => Str.isNonEmpty(value)));
@@ -43,13 +42,17 @@ function runEnvironment(woken: Beside): Effect.Effect<Readonly<Record<string, st
   return Effect.gen(function* environmentOfRun() {
     const homeFolder = yield* home;
     const proxies = yield* proxyEnvironment;
+    const loginName = yield* logname;
+    const userName = yield* user;
     return setOnly([
       ...Record.toEntries(own),
       ["HOME", homeFolder],
       ["HTTPS_PROXY", proxies.httpsProxy],
       ["HTTP_PROXY", proxies.httpProxy],
+      ["LOGNAME", loginName],
       ["NO_PROXY", proxies.noProxy],
       ["PATH", registration.path],
+      ["USER", userName],
       ...place.memory.environment,
     ]);
   }).pipe(Effect.orDie);
@@ -65,17 +68,17 @@ function argvOf(woken: Woken): Effect.Effect<WakeCommand, never, LiveDeliveryNee
 }
 
 function commandOf(woken: Woken): Effect.Effect<ChildProcess.Command, never, LiveDeliveryNeeds> {
-  const { items, preface, registration } = woken;
+  const { items, promptOf, registration } = woken;
   return Effect.gen(function* makeWakeCommand() {
     const env = yield* runEnvironment(woken);
-    const line = yield* Effect.orDie(encodeLine({ items }));
     const [command, ...args] = yield* argvOf(woken);
+    const prompt = Stream.make(promptOf(`${agentInboxText(items)}\n`));
     return ChildProcess.make(command, args, {
       cwd: registration.directory,
       env,
       extendEnv: false,
       forceKillAfter: FORCE_KILL_AFTER,
-      stdin: { stream: Stream.encodeText(Stream.make(`${preface}${line}\n`)) },
+      stdin: { stream: Stream.encodeText(prompt) },
     });
   });
 }

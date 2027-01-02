@@ -28,7 +28,7 @@ import { useState } from "react";
 import { STANDARD_ACTIONS } from "@/features/action-menu/standard-actions";
 import { copyEntityLinkActions } from "@/features/entity-links/copy-entity-link-actions";
 import type { EntityRef } from "@/features/entity-links/entity-deep-link";
-import { DEFAULT_PRIORITY } from "@/packages/planning-diagram/store";
+import { lessonPriorityIn } from "@/packages/planning-diagram/lesson-priority";
 import { isLearningGoalShape } from "./learning-goal-shape-type";
 import { isLessonShape } from "./lesson-shape-type";
 import { usePlanningCourseId, usePlanningRuntime } from "./planning-context";
@@ -294,15 +294,12 @@ function useSelectedPriorities(
             : [];
         }
         if (isLessonShape(shape)) {
-          const lesson = runtime.lesson(shape.props.lessonId);
-          return lesson
-            ? [
-                {
-                  shapeId: shape.id,
-                  priority: lesson.priority ?? DEFAULT_PRIORITY,
-                  lesson: true,
-                },
-              ]
+          const lesson = lessonPriorityIn(
+            runtime.state.get(),
+            shape.props.lessonId
+          );
+          return lesson && !lesson.priorityFromGoals
+            ? [{ shapeId: shape.id, priority: lesson.priority, lesson: true }]
             : [];
         }
         return [];
@@ -315,6 +312,39 @@ function useSelectedPriorities(
       };
     },
     [editor, runtime]
+  );
+}
+
+function useSwappableGoals(
+  runtime: PlanningRuntime | null
+): TLShapeId[] | null {
+  const editor = useEditor();
+  return useValue(
+    "planning-diagram: context menu swap",
+    () => {
+      const shapeIds = editor.getSelectedShapeIds();
+      return runtime?.canSwapGoals(shapeIds) ? shapeIds : null;
+    },
+    [editor, runtime]
+  );
+}
+
+function SwapGoalsMenu({
+  runtime,
+  shapeIds,
+}: {
+  runtime: PlanningRuntime;
+  shapeIds: TLShapeId[];
+}) {
+  return (
+    <TldrawUiMenuGroup id="planning-goal-swap">
+      <TldrawUiMenuItem
+        id="planning-swap-goals"
+        label={STANDARD_ACTIONS.swap.label}
+        iconLeft={menuIcon(STANDARD_ACTIONS.swap.icon)}
+        onSelect={() => runtime.swapGoals(shapeIds)}
+      />
+    </TldrawUiMenuGroup>
   );
 }
 
@@ -571,6 +601,7 @@ export function PlanningContextMenu(props: TLUiContextMenuProps) {
   const target = useGoalBoxTarget(runtime);
   const lessonTarget = useLessonBoxTarget(runtime);
   const selection = useSelectedPriorities(runtime);
+  const swappable = useSwappableGoals(runtime);
   const onEditableEmptyCanvas = useOnEditableEmptyCanvas();
   return (
     <DefaultContextMenu {...props}>
@@ -579,6 +610,9 @@ export function PlanningContextMenu(props: TLUiContextMenuProps) {
       )}
       {runtime && selection && (
         <SelectedPriorityMenu runtime={runtime} selection={selection} />
+      )}
+      {runtime && swappable && (
+        <SwapGoalsMenu runtime={runtime} shapeIds={swappable} />
       )}
       {runtime && lessonTarget && (
         <LessonBoxMenu runtime={runtime} target={lessonTarget} />

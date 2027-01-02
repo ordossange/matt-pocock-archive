@@ -11,8 +11,13 @@ import {
   videos,
 } from "../db/schema.js";
 import { mainBranchHeadId } from "./branch-lookup.server.js";
-import { NotFoundError, UnknownDBServiceError } from "./db-service-errors.js";
-import { asc, and, desc, eq, isNull } from "drizzle-orm";
+import {
+  AmbiguousCommitIdError,
+  NotFoundError,
+  UnknownDBServiceError,
+} from "./db-service-errors.js";
+import { MIN_COMMIT_ID_PREFIX } from "./commit-short-id.js";
+import { asc, and, desc, eq, isNull, like, ne } from "drizzle-orm";
 import {
   isCommitOrOpenDraft,
   readCommitOrDraftRow,
@@ -31,6 +36,7 @@ import { createEntityRefOps } from "./db-entity-ref.server.js";
 import { createCommitOps } from "./db-commit-ops.server.js";
 import { createCommitStructureOps } from "./db-commit-structure.server.js";
 import { revertCommit } from "./commit-revert.server.js";
+import { goalPriorities, withLessonPriority } from "./lesson-priority-read.js";
 
 const makeDbCall = <T>(fn: () => Promise<T>) => {
   return Effect.tryPromise({
@@ -112,6 +118,44 @@ const createCommitOperations = (db: Database) => {
     }
 
     return version;
+  });
+
+  const resolveCommitRef = Effect.fn("resolveCommitRef")(function* (
+    ref: string
+  ) {
+    const exact = yield* makeDbCall(() =>
+      db.query.commits.findFirst({
+        where: eq(commits.id, ref),
+        columns: { id: true },
+      })
+    );
+    if (exact) return exact.id;
+    const notFound = new NotFoundError({
+      type: "resolveCommitRef",
+      params: { commitId: ref },
+      message: `No Commit ${ref}`,
+    });
+    if (ref.length < MIN_COMMIT_ID_PREFIX) return yield* notFound;
+    const escaped = ref.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const matches = yield* makeDbCall(() =>
+      db
+        .select({ id: commits.id })
+        .from(commits)
+        .where(
+          and(like(commits.id, `${escaped}%`), ne(commits.commitState, "draft"))
+        )
+        .orderBy(asc(commits.id))
+        .limit(5)
+    );
+    const [only, second] = matches;
+    if (only === undefined) return yield* notFound;
+    if (second !== undefined) {
+      return yield* new AmbiguousCommitIdError({
+        prefix: ref,
+        commitIds: matches.map((m) => m.id),
+      });
+    }
+    return only.id;
   });
 
   const getCourseWithSectionsByVersion = Effect.fn(
@@ -248,6 +292,7 @@ const createCommitOperations = (db: Database) => {
                 orderBy: asc(lessons.order),
                 where: eq(lessons.archived, false),
                 with: {
+                  learningGoals: goalPriorities,
                   videos: {
                     orderBy: asc(videos.title),
                     with: {
@@ -283,7 +328,12 @@ const createCommitOperations = (db: Database) => {
 
     return {
       ...version,
-      sections: attachDerivedPaths(version.sections),
+      sections: attachDerivedPaths(
+        version.sections.map((section) => ({
+          ...section,
+          lessons: section.lessons.map(withLessonPriority),
+        }))
+      ),
     };
   });
 
@@ -292,7 +342,10 @@ const createCommitOperations = (db: Database) => {
     name: string;
   }) {
     const [version] = yield* makeDbCall(() =>
-      db.insert(commits).values(input).returning()
+      db
+        .insert(commits)
+        .values({ ...input, message: input.name })
+        .returning()
     );
 
     if (!version) {
@@ -353,6 +406,7 @@ const createCommitOperations = (db: Database) => {
     getDraftAndCommits,
     getCommitsAndOpenDrafts,
     getDraftOrCommitById,
+    resolveCommitRef,
     getCourseWithSectionsByVersion,
     getCourseWithSectionsByVersionSlim,
     getVersionWithSections,

@@ -32,9 +32,14 @@ const startProbedDev: Started<DevProcess> = Effect.map(
   ({ line, stop }) => ({ ...line, stop }),
 );
 
-function startDevServing(webFolder: string): Started<DevProcess> {
+interface DevServing {
+  readonly env?: Readonly<Record<string, string>>;
+  readonly webFolder: string;
+}
+
+function startDevServing({ env = {}, webFolder }: DevServing): Started<DevProcess> {
   return Effect.map(
-    startDevCommand({ args: ["start", "--web", webFolder], isReady: Schema.is(DevStartLine) }),
+    startDevCommand({ args: ["start", "--web", webFolder], env, isReady: Schema.is(DevStartLine) }),
     ({ line, stop }) => ({ ...line, stop }),
   );
 }

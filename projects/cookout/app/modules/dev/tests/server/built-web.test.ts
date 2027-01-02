@@ -19,7 +19,7 @@ function fetched(url: string): Effect.Effect<Fetched> {
 it.effect("pnpm dev start --web serves that built web UI from the cookout itself, as serve does", () =>
   Effect.gen(function* devServesABuiltWebUi() {
     const web = yield* builtWebFolder;
-    const dev = yield* startDevServing(web.folder);
+    const dev = yield* startDevServing({ webFolder: web.folder });
     const [page, script, health, relayed] = yield* Effect.all(
       [
         fetched(dev.webUrl),

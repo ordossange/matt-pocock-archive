@@ -1,3 +1,4 @@
+import { commitMessageSummary } from "@cvm/core/services/commit-message";
 import { DuplicateCourseModal } from "@/components/duplicate-course-modal";
 import { PurgeExportsModal } from "@/components/purge-exports-modal";
 import { CopyTranscriptModal } from "@/components/copy-transcript-modal";
@@ -42,6 +43,7 @@ export function StatsBar({
     totalLessons,
     totalVideos,
     totalDurationSeconds,
+    freePercentage,
     percentageComplete,
   } = computeCourseStats(selectedCourse?.sections ?? []);
 
@@ -65,6 +67,14 @@ export function StatsBar({
       {totalDurationSeconds > 0 && (
         <span className="inline-flex items-center rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">
           {totalDurationFormatted}
+        </span>
+      )}
+      {freePercentage !== null && (
+        <span
+          className="inline-flex items-center rounded-md bg-emerald-500/15 px-2 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400"
+          title="Free Videos' minutes over the Course's minutes"
+        >
+          {freePercentage}% free
         </span>
       )}
     </div>
@@ -494,7 +504,7 @@ export function RouteModals({
         <PurgeExportsModal
           repoId={currentCourse.id}
           versionId={data.selectedVersion.id}
-          versionName={data.selectedVersion.name}
+          versionName={commitMessageSummary(data.selectedVersion.message)}
           open={viewState.isPurgeExportsModalOpen}
           onOpenChange={(open) =>
             dispatch({ type: "set-purge-exports-modal-open", open })

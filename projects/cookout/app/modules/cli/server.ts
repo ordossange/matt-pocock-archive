@@ -2,9 +2,9 @@
  * The `cookout` command tree. `board start` starts the server and `board setup-link` and `board login-link <name>` work on
  * the server's own store, with no running server or session (mattpocock/cookout#913); every other verb
  * calls the server through the SDK. `watch` prints one stdout line per new
- * inbox item, and everything else on stderr. Answers are JSON on stdout; refusals are
- * `{ error: { code, message } }` on stderr with exit code 1, or, on a terminal outside a harness session and without
- * `--json`, `Error: <message> (<code>)` (ADR 0196). `Secrets` comes
+ * inbox item, and everything else on stderr. Answers are JSON on stdout and refusals are
+ * `{ error: { code, message } }` on stderr with exit code 1; on a terminal outside a harness session and without
+ * `--json`, every answer prints as text and a refusal as `Error: <message> (<code>)` (ADR 0196). `Secrets` comes
  * from the caller: `board start` issues tokens with it, and `join`
  * names its agent session state file with it.
  *
@@ -101,6 +101,13 @@ export const runCookout = (args: readonly string[], layers: ServeLayers) =>
     Effect.onInterrupt(() => sayInterrupted(args)),
     withOutputFormat(args),
   );
+
+/**
+ * The text the runner sends an agent for its inbox, on a wake run's stdin and into an open session alike, exported for
+ * `scripts/agent-inbox-size.ts` and its test, which hold its size to a baseline (mattpocock/cookout#1402). Only the runner's own lines start at the left
+ * edge: each line of a message's text is indented by a space, so no text can pass for another message.
+ */
+export { agentInboxText } from "./lib/server/agent-inbox-text.ts";
 
 export { StderrTerminal, StdoutTerminal } from "./lib/server/output.ts";
 

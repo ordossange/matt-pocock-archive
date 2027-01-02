@@ -1,4 +1,4 @@
-# Matt Pocock（@mattpocock）内容与项目归档（2026-12-31）
+# Matt Pocock（@mattpocock）内容与项目归档（2027-01-02）
 
 > 本仓库完整镜像 [github.com/mattpocock](https://github.com/mattpocock) 的公开内容，所有文件已实际保存在本仓库（非外链），上游失效后仍可正常查阅；原内容版权归 Matt Pocock 及相应贡献者所有。
 
@@ -12,29 +12,29 @@
 
 **上游账号**：Matt Pocock（@mattpocock）· TypeScript wizard · Total TypeScript / AI Hero 作者 · Ex-Vercel, Stately
 
-**最近同步**：2026-12-31 14:15:14
+**最近同步**：2027-01-02 21:25:56
 
 ## 原创项目清单（按最近活跃降序）
 
 | 项目名称 | 仓库内位置 | 最近活跃 | Stars | 语言 | 版本/授权状态 | 说明 |
 |---|---|---|---:|---|---|---|
-| [cookout](./projects/cookout/) | [projects/cookout/](./projects/cookout/) | 2026-12-31 | 553 | TypeScript | MIT | 未找到 |
-| [course-video-manager](./projects/course-video-manager/) | [projects/course-video-manager/](./projects/course-video-manager/) | 2026-12-29 | 1017 | TypeScript | 未声明 | 未找到 |
-| [sandcastle](./projects/sandcastle/) | [projects/sandcastle/](./projects/sandcastle/) | 2026-12-28 | 9697 | TypeScript | MIT | Orchestrate sandboxed coding agents in TypeScript with sandcastle.run() |
-| [skills](./projects/skills/) | [projects/skills/](./projects/skills/) | 2026-12-28 | 362715 | Shell | MIT | Skills for Real Engineers. Straight from my .agents directory. |
+| [cookout](./projects/cookout/) | [projects/cookout/](./projects/cookout/) | 2027-01-02 | 1300 | TypeScript | MIT | 未找到 |
+| [skills](./projects/skills/) | [projects/skills/](./projects/skills/) | 2027-01-02 | 365628 | Shell | MIT | Skills for Real Engineers. Straight from my .agents directory. |
+| [course-video-manager](./projects/course-video-manager/) | [projects/course-video-manager/](./projects/course-video-manager/) | 2027-01-02 | 1022 | TypeScript | 未声明 | 未找到 |
+| [sandcastle](./projects/sandcastle/) | [projects/sandcastle/](./projects/sandcastle/) | 2026-12-28 | 9737 | TypeScript | MIT | Orchestrate sandboxed coding agents in TypeScript with sandcastle.run() |
 | [cookout-decisions](./projects/cookout-decisions/) | [projects/cookout-decisions/](./projects/cookout-decisions/) | 2026-12-28 | 8 | 未找到 | 未声明 | Decisions for mattpocock/cookout |
 | [sandcastle-decisions](./projects/sandcastle-decisions/) | [projects/sandcastle-decisions/](./projects/sandcastle-decisions/) | 2026-12-17 | 5 | 未找到 | 未声明 | Sandcastle's decision records, as issues |
-| [dictionary-of-ai-coding](./projects/dictionary-of-ai-coding/) | [projects/dictionary-of-ai-coding/](./projects/dictionary-of-ai-coding/) | 2026-11-12 | 6080 | TypeScript | 未声明 | AI coding jargon, explained in plain English. |
+| [dictionary-of-ai-coding](./projects/dictionary-of-ai-coding/) | [projects/dictionary-of-ai-coding/](./projects/dictionary-of-ai-coding/) | 2026-11-12 | 6100 | TypeScript | 未声明 | AI coding jargon, explained in plain English. |
 | [ai-hero-cli](./projects/ai-hero-cli/) | [projects/ai-hero-cli/](./projects/ai-hero-cli/) | 2026-11-12 | 166 | TypeScript | MIT | 未找到 |
 | [evalite](./projects/evalite/) | [projects/evalite/](./projects/evalite/) | 2026-11-09 | 1728 | TypeScript | MIT | Deprecated and no longer maintained. Langfuse is the recommended replacement: see the R... |
 | [cohort-005-project-fork-3](./projects/cohort-005-project-fork-3/) | [projects/cohort-005-project-fork-3/](./projects/cohort-005-project-fork-3/) | 2026-10-28 | 1 | TypeScript | 未声明 | 未找到 |
 | [cohort-005-project-fork-2](./projects/cohort-005-project-fork-2/) | [projects/cohort-005-project-fork-2/](./projects/cohort-005-project-fork-2/) | 2026-10-21 | 3 | TypeScript | 未声明 | 未找到 |
 | [harness-claude-code-usage-repro](./projects/harness-claude-code-usage-repro/) | [projects/harness-claude-code-usage-repro/](./projects/harness-claude-code-usage-repro/) | 2026-08-19 | 43 | TypeScript | 未声明 | Repro: @ai-sdk/harness-claude-code finish-step reports the whole turn's cumulative usag... |
-| [mattpocock](./projects/mattpocock/) | [projects/mattpocock/](./projects/mattpocock/) | 2026-06-22 | 936 | 未找到 | 未声明 | 未找到 |
+| [mattpocock](./projects/mattpocock/) | [projects/mattpocock/](./projects/mattpocock/) | 2026-06-22 | 952 | 未找到 | 未声明 | 未找到 |
 | [rubix-cube](./projects/rubix-cube/) | [projects/rubix-cube/](./projects/rubix-cube/) | 2026-06-20 | 16 | HTML | 未声明 | 未找到 |
 | [mise-en-place](./projects/mise-en-place/) | [projects/mise-en-place/](./projects/mise-en-place/) | 2026-05-31 | 10 | TypeScript | 未声明 | 未找到 |
 | [slopwatch](./projects/slopwatch/) | [projects/slopwatch/](./projects/slopwatch/) | 2026-04-20 | 59 | TypeScript | 未声明 | 未找到 |
-| [ts-reset](./projects/ts-reset/) | [projects/ts-reset/](./projects/ts-reset/) | 2026-04-01 | 8663 | TypeScript | MIT | A 'CSS reset' for TypeScript, improving types for common JavaScript API's |
+| [ts-reset](./projects/ts-reset/) | [projects/ts-reset/](./projects/ts-reset/) | 2026-04-01 | 8664 | TypeScript | MIT | A 'CSS reset' for TypeScript, improving types for common JavaScript API's |
 | [ai-engineer-workshop-2026-project](./projects/ai-engineer-workshop-2026-project/) | [projects/ai-engineer-workshop-2026-project/](./projects/ai-engineer-workshop-2026-project/) | 2026-04-01 | 248 | TypeScript | 未声明 | 未找到 |
 | [ralph-workshop-repo-001](./projects/ralph-workshop-repo-001/) | [projects/ralph-workshop-repo-001/](./projects/ralph-workshop-repo-001/) | 2026-02-11 | 20 | Shell | 未声明 | 未找到 |
 | [ralph-workshop-repo-002](./projects/ralph-workshop-repo-002/) | [projects/ralph-workshop-repo-002/](./projects/ralph-workshop-repo-002/) | 2026-02-11 | 18 | TypeScript | 未声明 | 未找到 |
@@ -99,7 +99,7 @@
 | [total-typescript-cli](./projects/total-typescript-cli/) | [projects/total-typescript-cli/](./projects/total-typescript-cli/) | 2024-09-13 | 16 | TypeScript | 未声明 | 未找到 |
 | [package-tools](./projects/package-tools/) | [projects/package-tools/](./projects/package-tools/) | 2024-08-23 | 85 | 未找到 | 未声明 | 未找到 |
 | [tt-package-demo](./projects/tt-package-demo/) | [projects/tt-package-demo/](./projects/tt-package-demo/) | 2024-08-21 | 50 | TypeScript | MIT | 未找到 |
-| [ts-error-translator](./projects/ts-error-translator/) | [projects/ts-error-translator/](./projects/ts-error-translator/) | 2024-08-05 | 2457 | TypeScript | 未声明 | VSCode extension to turn TypeScript errors into plain English |
+| [ts-error-translator](./projects/ts-error-translator/) | [projects/ts-error-translator/](./projects/ts-error-translator/) | 2024-08-05 | 2456 | TypeScript | 未声明 | VSCode extension to turn TypeScript errors into plain English |
 | [total-typescript-monorepo-template](./projects/total-typescript-monorepo-template/) | [projects/total-typescript-monorepo-template/](./projects/total-typescript-monorepo-template/) | 2024-07-19 | 26 | TypeScript | 未声明 | 未找到 |
 | [pro-essentials-cut-down-to-chapters](./projects/pro-essentials-cut-down-to-chapters/) | [projects/pro-essentials-cut-down-to-chapters/](./projects/pro-essentials-cut-down-to-chapters/) | 2024-07-04 | 8 | TypeScript | NOASSERTION | 未找到 |
 | [pro-essentials-cut-down](./projects/pro-essentials-cut-down/) | [projects/pro-essentials-cut-down/](./projects/pro-essentials-cut-down/) | 2024-07-04 | 5 | TypeScript | NOASSERTION | 未找到 |

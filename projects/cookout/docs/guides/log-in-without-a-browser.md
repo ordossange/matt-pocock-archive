@@ -21,7 +21,7 @@ cookout login --url cookout.example.com
 `--url` names the board; a bare host means `https://`. Without it, `login` takes [`COOKOUT_URL`](../reference/settings.md#cookout_url), or else asks `Board URL:` on a terminal. It checks the board answers as a cookout, then prints the approval address and a code on stderr and waits:
 
 ```text
-Open https://cookout.example.com/#/approve on a device where you're logged in and type the code WDJB-MJHT, or run `cookout login approve WDJB-MJHT` there. The code lasts until 2026-11-30T16:19:35.956Z.
+Open https://cookout.example.com/#/approve on a device where you're logged in and type the code WDJB-MJHT, or run `cookout login approve WDJB-MJHT` there. The code lasts until 2026-11-30 16:19 +00:00.
 ```
 
 Leave it waiting. The request lasts 10 minutes.
@@ -34,7 +34,7 @@ On the machine that is already logged in, approve the code the waiting `login` p
 cookout login approve WDJB-MJHT
 ```
 
-It prints `{ "loginRequest" }`, the request as approved, with its `userCode`, `host` and `expiresAt` ([`cookout login approve`](../reference/cli.md#cookout-login-approve)). Check the `host` is the machine you are logging in. Only approve a code your own new machine shows you: the approval address never holds a code, so nobody can send you a link that picks a request for you.
+Piped or with `--json`, this and the commands below print the JSON shown here; in a terminal they print the same as text. It prints `{ "loginRequest" }`, the request as approved, with its `userCode`, `host` and `expiresAt` ([`cookout login approve`](../reference/cli.md#cookout-login-approve)). Check the `host` is the machine you are logging in. Only approve a code your own new machine shows you: the approval address never holds a code, so nobody can send you a link that picks a request for you.
 
 Back on the new machine, `login` prints `{ "identity", "url" }`, your name and the board, and exits 0. You could approve from the web UI instead, by opening the approval address on any device you are logged in on and typing the code.
 

@@ -1,14 +1,14 @@
 import { FeedNoticeRow, RowButton } from "../../design-system/feed.tsx";
+import { serverTextOf, textOf } from "../../text/index.ts";
 import { useCallback, useSyncExternalStore } from "react";
 import type { AgentJoinRequests } from "../../unread/index.ts";
 import { Alert } from "../../design-system/content.tsx";
 import { ButtonRow } from "../../design-system/controls.tsx";
 import type { InboxAgentJoinRequest } from "../../sdk/index.ts";
 import type { ReactNode } from "react";
+import { agentJoinRequestText } from "../../inbox/index.ts";
 import { useAuthor } from "./use-author.ts";
 import { useTimeAgo } from "./use-time-ago.ts";
-
-const TEXT = { approve: "Approve", dismiss: "Dismiss", replace: "Replace" } as const;
 
 interface AgentJoinRequestRowProps {
   readonly request: InboxAgentJoinRequest;
@@ -20,18 +20,17 @@ function refusalText(requests: ReturnType<AgentJoinRequests["snapshot"]>, userCo
   if (refused === null) {
     return null;
   }
-  return `Couldn't approve (${refused.code}): ${refused.message}`;
+  return textOf("agentJoinRequestRow.couldntApprove", { code: refused.code, message: refused.message });
 }
 
 function whyText(request: InboxAgentJoinRequest): string {
+  const { agent, host } = request;
+  const asks = serverTextOf(agentJoinRequestText({ agent: agent.name, host }));
   const live = request.liveSessionExpiresAt ?? null;
   if (live === null) {
-    return request.text;
+    return asks;
   }
-  return (
-    `${request.text} @${request.agent.name} is already joined in another session. ` +
-    "Replace ends that session and joins this one; Dismiss clears this request."
-  );
+  return textOf("agentJoinRequestRow.live", { name: agent.name, request: asks });
 }
 
 export function AgentJoinRequestRow(props: AgentJoinRequestRowProps): ReactNode {
@@ -63,9 +62,9 @@ export function AgentJoinRequestRow(props: AgentJoinRequestRowProps): ReactNode 
       why={whyText(request)}
     >
       <ButtonRow>
-        {!live && <RowButton onClick={handleApprove}>{TEXT.approve}</RowButton>}
-        {live && <RowButton onClick={handleReplace}>{TEXT.replace}</RowButton>}
-        <RowButton onClick={handleDismiss}>{TEXT.dismiss}</RowButton>
+        {!live && <RowButton onClick={handleApprove}>{textOf("agentJoinRequestRow.approve")}</RowButton>}
+        {live && <RowButton onClick={handleReplace}>{textOf("agentJoinRequestRow.replace")}</RowButton>}
+        <RowButton onClick={handleDismiss}>{textOf("agentJoinRequestRow.dismiss")}</RowButton>
       </ButtonRow>
       {refused !== null && <Alert>{refused}</Alert>}
     </FeedNoticeRow>

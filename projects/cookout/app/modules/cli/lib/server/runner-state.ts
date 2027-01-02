@@ -10,6 +10,7 @@ import type { RegisteredSession } from "./registrations.ts";
 import { filesBeside } from "./agent-session-state.ts";
 import { isAlive } from "./process-alive.ts";
 import { liveDeliveryFor } from "./live-delivery-harnesses.ts";
+import { timeText } from "./local-time.ts";
 
 const PRETTY = 2;
 
@@ -126,7 +127,9 @@ function dropRegistration({ failure, registered }: Dropping): Effect.Effect<void
 
 const notRunning: KnownState = { state: "not-running" };
 
-function stateOf(file: AgentSessionStateFile): Effect.Effect<KnownState, AgentSessionStateFailure> {
+function stateOf(
+  file: AgentSessionStateFile,
+): Effect.Effect<KnownState, AgentSessionStateFailure, AgentSessionStateNeeds> {
   return Effect.gen(function* readRunnerState() {
     const decoded = yield* Effect.orElseSucceed(file.beside(RUNNER_SUFFIX).read(RunnerStateSchema), Option.none);
     if (Option.isNone(decoded)) {
@@ -237,7 +240,7 @@ function howItEnded({ ended }: LastRun): string {
 function lastRunText(lastRun: LastRun | undefined): string {
   return Option.match(Option.fromNullishOr(lastRun), {
     onNone: () => "",
-    onSome: (run) => `  last wake run ${run.startedAt}: ${howItEnded(run)}, output in ${run.output}`,
+    onSome: (run) => `  last wake run ${timeText(run.startedAt)}: ${howItEnded(run)}, output in ${run.output}`,
   });
 }
 
@@ -253,17 +256,17 @@ function registrationLines(status: RegistrationStatus): readonly string[] {
   return [`${agent}  ${stateLine(status)}  ${directory}${lastRunText(lastRun)}`, ...warningLines(liveDelivery)];
 }
 
-function statusLines({ dropped, registrations }: RunnerStatus): readonly string[] {
+function statusText({ dropped, registrations }: RunnerStatus): string {
   const held = Arr.flatMap(registrations, registrationLines);
   const gone = Arr.map(
     dropped,
-    ({ agent, code, directory, droppedAt }) => `${agent}  dropped: ${code} at ${droppedAt}  ${directory}`,
+    ({ agent, code, directory, droppedAt }) => `${agent}  dropped: ${code} at ${timeText(droppedAt)}  ${directory}`,
   );
   const lines = [...held, ...gone];
   if (!Arr.isReadonlyArrayNonEmpty(lines)) {
-    return ["No agent is registered with the runner."];
+    return "No agent is registered with the runner.";
   }
-  return lines;
+  return Arr.join(lines, "\n");
 }
 
-export { type Keeper, keeperOf, dropRegistration, forgetRunnerState, runnerStatus, statusLines, stoppedWaking };
+export { type Keeper, keeperOf, dropRegistration, forgetRunnerState, runnerStatus, statusText, stoppedWaking };

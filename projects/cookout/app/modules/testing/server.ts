@@ -1,12 +1,14 @@
 /**
  * The test composition root, importable only from tests. `runDev`,
- * `startDev` (`startProbedDev` with `--probe`, `startDevServing` with `--web` and a built web folder) and `startFakeRoutine` run the dev program's commands (ADR 0079) in process, and `adminSessionOf(dev)` redeems the login link `startDev` printed for the admin's web session (#999), and `loginLinkSession` any login link, such as the one creating a person answers. It builds the test
+ * `startDev` (`startProbedDev` with `--probe`, `startDevServing` with `--web` and a built web folder, and any environment given) and `startFakeRoutine` run the dev program's commands (ADR 0079) in process, and `adminSessionOf(dev)` redeems the login link `startDev` printed for the admin's web session (#999), and `loginLinkSession` any login link, such as the one creating a person answers. It builds the test
  * Layers (a cookout on port 0 with memory storage and test secrets, its
  * admin made with no Identity token and logged in by a session from a login link (`adminSession`, and
  * `adminLogsInAgain` for a fresh one after the clock has moved past its expiry), and identities seeded through `Storage`, both storage
  * Layers on fresh stores, a store that is unusable). `assetStoreLayers` are the asset store Layers on fresh stores, S3 on
  * a fresh bucket in the `s3` project's throwaway container, and `s3ServeSettings` puts `cookout board start` on one. `freshSqliteQueryPlans` and `freshPostgresQueryPlans` run work on a fresh
- * SQLite or Postgres store and return the query plan of each statement it ran. It runs `cookout`
+ * SQLite or Postgres store and return the query plan of each statement it ran. `downgradePostgres` takes a closed store's database back
+ * to the schema of the shipped migrations, keeping its rows, then runs the statements that undo the last of those.
+ * `newestSchemaVersions` are the newest schema versions this cookout can open, counted from its migration lists. It runs `cookout`
  * command lines in the test's own process, `board start` included, with their
  * output captured, and runs the `cookout` binary as a process only where a
  * test is about the process itself, since each spawn costs a cold start. That process, and the fake wake command's,
@@ -38,12 +40,14 @@
  * more environment and `runner start` arguments if given, and `runnerEventsIn` and
  * `untilRunnerEvents` read its event log through `cookout runner logs`. `claudeCodeHome` makes a fake Claude Code
  * config folder: a session file and a real inbox socket the test reads from, its `runningAs` rewrites the session file
- * with another pid, as a session that opens or closes does, and `sentLine` and `inboxJson` read a line it got.
+ * with another pid, as a session that opens or closes does, and `sentLine` reads a line it got, and
+ * `sentInbox` the items in the text a runner sent an agent, wherever it was sent.
  * `backgroundAgent` joins an agent whose wake command is a fake `claude --bg` and starts its runner: the fake starts a
  * session that outlives its turn, in a config folder of its own, whose turn and background job the test ends with `mark`,
  * and logs what it was given and what came in live. `wokenOnce` takes it through one turn, and `untilEvents` and
  * `whilePassingTime` move the test clock while they wait, so wait with them only once the state the runner looks for is
- * there; `untilEventsNow` waits with the clock still. `leaveSession` leaves the fake a session file its process didn't
+ * there; `untilEventsNow` waits with the clock still, as a test must while the runner waits for a process it limits by
+ * that clock, such as `claude stop`: moving it cuts off a slow one (#1354). `leaveSession` leaves the fake a session file its process didn't
  * remove, `bootedHost` is a machine whose boot the runner can date (`SINCE_BOOT` is an `HOUR` after it), with `pidDomains`
  * to name in the file, and `hostWithNoProc` one it can't.
  * `fakeSystemdRun` writes a `systemd-run` that caps a wake run's memory as a systemd user scope would, for the
@@ -54,6 +58,8 @@
  * `fakeBoard` answers the health check as the version a `serviceHost` runs, and 503 while that version is `broken`.
  * `pastHealthWait` runs `cookout board update` against it with the clock still, and moves it past the update's 60 s
  * health wait only once a broken version was asked for health, so no slow reply from a real server times out.
+ * `textsInTerminal` runs each command line as a person at a terminal does and answers what each printed, and
+ * `boardStartText` is what `cookout board start` prints there.
  * `silentConnection` connects to a server and sends nothing. `cuttableRelay`,
  * from the http module, is a link a test can cut and restore, from another
  * process too, as the browser tests do.
@@ -82,6 +88,7 @@ export {
   watchCookout,
 } from "./lib/server/command-line.ts";
 export { type Watched, linesLogged } from "./lib/server/console-lines.ts";
+export { boardStartText, textsInTerminal } from "./lib/server/in-terminal.ts";
 export { interruptCookout } from "./lib/server/cli-interrupt.ts";
 export {
   type DevProcess,
@@ -158,9 +165,9 @@ export {
   type FakeClaudeSession,
   type SentLine,
   claudeCodeHome,
-  inboxJson,
   sentLine,
 } from "./lib/server/claude-code-home.ts";
+export { sentInbox } from "./lib/server/sent-inbox.ts";
 export {
   type LeftSession,
   HOUR,
@@ -207,9 +214,11 @@ export {
 } from "./lib/server/secrets-key.ts";
 export { type NewMessageOptions, appendTo, messageId, newMessageFixture } from "./lib/server/messages.ts";
 export {
+  downgradePostgres,
   freshDatabasePath,
   freshPostgresQueryPlans,
   freshSqliteQueryPlans,
+  newestSchemaVersions,
   openStore,
   storageLayers,
 } from "./lib/server/storage.ts";
@@ -231,7 +240,7 @@ export {
   testCookout,
 } from "./lib/server/cookout.ts";
 export type { LastEnd } from "./lib/server/booted.ts";
-export { fixtureTime, isoTime, testStartTime } from "./lib/server/time.ts";
+export { asPrinted, fixtureTime, isoTime, testStartTime } from "./lib/server/time.ts";
 export { triggerToken } from "../webhook-fake/server.ts";
 export { type BuiltWeb, builtWebFolder } from "./lib/server/web.ts";
 export { type ServiceHost, type ServiceHostOptions, serviceHost } from "./lib/server/service-host.ts";

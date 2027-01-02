@@ -4,14 +4,17 @@ import {
   TestCookout,
   answer,
   commandLineServices,
+  cuttableLink,
   freshStateFolder,
   runCookout,
   testCookout,
+  textsInTerminal,
   watchCookout,
 } from "../../../testing/server.ts";
 import { expect, it } from "@effect/vitest";
 import type { Scope } from "effect";
 import { TestClock } from "effect/testing";
+import { inboxPath } from "../../../inbox/index.ts";
 
 interface Board {
   readonly ada: TestIdentity;
@@ -25,6 +28,7 @@ const SETTLE = "30 millis";
 const ALMOST_THIRTY_DAYS = "2591999 seconds";
 const LAST_SECOND = "1 second";
 const OFFER_TEXT = "@ada/scout has had no activity for 30 days. Deactivate it?";
+const SLOW_START_UP_COUNT_MILLIS = 200;
 
 const services = Layer.merge(testCookout(), commandLineServices);
 
@@ -93,6 +97,24 @@ it.effect("cookout watch prints a line for a deactivation offer as it is raised"
   }).pipe(Effect.provide(services)),
 );
 
+it.effect("cookout watch says it is watching only once it has read its start-up unread count", () =>
+  Effect.gen(function* watchCountsBeforeSaying() {
+    const { cookout, env } = yield* adaOwnsAQuietAgent;
+    yield* answer(() => cookout.client.createChannel({ name: "grill" }));
+    yield* answer(() => cookout.client.createMessage({ channel: "grill", text: "morning" }));
+    const link = yield* cuttableLink(cookout.url);
+    yield* link.delayNext(inboxPath, SLOW_START_UP_COUNT_MILLIS);
+    const { stdoutLines } = yield* watchCookout({
+      args: ["watch"],
+      env: { ...env, COOKOUT_URL: link.url },
+      lines: ONE_LINE,
+      whileWatching: lastQuietSecond,
+    });
+
+    expect(stdoutLines).toStrictEqual([`${OFFER_TEXT} (deactivation offer 1)`]);
+  }).pipe(Effect.provide(services)),
+);
+
 it.effect("cookout watch --until-mention exits 0 at a deactivation offer raised while it watches", () =>
   Effect.gen(function* untilMentionLive() {
     const { env } = yield* adaOwnsAQuietAgent;
@@ -116,5 +138,19 @@ it.effect("cookout watch --until-mention exits 0 at start-up when an open deacti
     const result = yield* runCookout({ args: ["watch", "--until-mention"], env });
 
     expect(result).toMatchObject({ exitCode: EXIT_SUCCESS, stdout: "1 unread, run cookout inbox" });
+  }).pipe(Effect.provide(services)),
+);
+
+it.effect("keep prints one line in a terminal naming the agent kept", () =>
+  Effect.gen(function* keepLine() {
+    const { ada, env } = yield* adaOwnsAQuietAgent;
+    yield* lastQuietSecond;
+    const { deactivationOffers } = yield* answer(() => ada.client.inbox());
+    const shown = yield* textsInTerminal({
+      commands: [["keep", String(Arr.map(deactivationOffers, (offer) => offer.id))]],
+      env,
+    });
+
+    expect(shown).toStrictEqual(["Kept @ada/scout."]);
   }).pipe(Effect.provide(services)),
 );

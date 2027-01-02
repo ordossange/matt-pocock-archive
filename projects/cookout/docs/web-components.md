@@ -19,7 +19,7 @@ export function SidebarView(props: SidebarProps): ReactNode {
   const handleFollow = layout.closeSidebar;
   const handleToggleCollapsed = layout.toggleCollapsed;
   return (
-    <Sidebar collapsed={state.collapsed} label={TEXT.sidebar} onToggleCollapsed={handleToggleCollapsed}>
+    <Sidebar collapsed={state.collapsed} label={textOf("regions.sidebar")} onToggleCollapsed={handleToggleCollapsed}>
       <SidebarBody onFollow={handleFollow}>
         <SidebarLinks route={props.route} />
       </SidebarBody>
@@ -41,6 +41,26 @@ What each rule asks, and how this meets it:
 - `prefer-readonly-parameter-types`: every props field is `readonly`, and arrays are `readonly T[]`.
 - `max-dependencies`: a file imports only what it draws with; split the component before its import list grows long.
 
+## Text comes from the text module
+
+Every string a person sees or hears lives in `app/modules/text`, under a typed key named for the file that shows it ([text/index.ts](../app/modules/text/index.ts)). The no-bare-text lint rule ([lint/rules/no-bare-text.js](../lint/rules/no-bare-text.js)) fails a bare one in a view. To add a string, add its key to the right file in `app/modules/text/lib/english/`, then show it:
+
+- `textOf("threadClosingBar.close")`, or with values, `textOf("channelTop.welcomeTo", { channel })` for `Welcome to #{channel}`. Write a whole sentence as one string with slots, never joined from pieces, so a translation can reorder its words.
+- `countedText({ count, key: "replies.replies" })` for a string with a `.one` and an `.other` form.
+- `textWith("closedBy.closed", { ago, name: <QuietLink … /> })` for a link or another element inside a sentence.
+- `labelled("regions.sidebar")` for the selector that finds a part of the page by its `aria-label`.
+
+Text the server sends is never shown as it came. The server says it as a `ServerText`, a key and values, with the strings in `app/modules/text/lib/english/server-*.ts` ([text/server-text.ts](../app/modules/text/server-text.ts)), and sends their English beside them for the CLI and older clients:
+
+- `refusalOf(error)` and `schemaProblemsOf(error)` from [text/refusals.ts](../app/modules/text/refusals.ts), never the SDK's `refusalOf`, for why a call was refused.
+- `refusalOf` also covers what the browser threw, such as "Failed to fetch", and `schemaProblemsOf` a schema library's own message, such as "Expected string". Neither has a key, so in a language other than English they are a general sentence (`unkeyedTextOf`).
+- `sentTextOf({ english, text })` for a field with its key beside it, such as a session's `where` and `whereText`.
+- `serverTextOf(nudgeTexts[nudge.kind])` for a string the web app can make from typed values it already has.
+
+A server refusal has no English `message` to write, only `messageText: serverText("server.…", { … })`, and the no-bare-server-text lint rule ([lint/rules/no-bare-server-text.js](../lint/rules/no-bare-server-text.js)) fails English in any other field a person reads. An error the SDK makes itself says why the same way, with `sdkText("sdk.…", { … })` ([text/sdk-text.ts](../app/modules/text/sdk-text.ts)), and the no-bare-error-text lint rule ([lint/rules/no-bare-error-text.js](../lint/rules/no-bare-error-text.js)) fails a web module that reads a thrown error's own message.
+
+Call them while drawing or handling an event, not at a module's top level, where the text would be fixed when the file loads. A table of labels there holds keys (`PlainTextKey`) instead.
+
 ## State comes from a store
 
 A view holds no state that outlives it. State lives in a store, a plain `.ts` module with no React, that exposes `subscribe` and `snapshot`, and methods that change the state and notify subscribers. There are two kinds.
@@ -53,7 +73,7 @@ Tests in `app/modules/routes/tests/` draw `CookoutApp` on real stores against a 
 
 ## A menu choice has a key
 
-Every menu choice (`MenuChoice` in [menu-parts.ts](../app/modules/design-system/lib/menu-parts.ts)) requires `keys`, a `Shortcut`, so a choice written without one is a type error and fails `pnpm check`. To add one:
+Every menu choice (`MenuChoice` in [menu-parts.ts](../app/modules/design-system/lib/menu-parts.ts)) requires `keys`, a `Shortcut`, so a choice written without one is a type error and fails `pnpm check`. The one choice with `keys: null`, and so no key, is Log out on your own name in the sidebar ([Matt's decision](https://github.com/mattpocock/cookout-decisions/issues/133)). To add one:
 
 1. Add the action's row to `KEYS` in [keys.ts](../app/modules/keymap/lib/keys.ts): its chord, what it does and the scope it works in. A new key is Proposed until Matt approves it.
 2. Give the choice `keys: keymap.shortcutOf("<action>")`, or the matching `MessageKeys` shortcut inside a message, never a string written by hand.

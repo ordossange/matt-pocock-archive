@@ -1,10 +1,14 @@
+import { DIRECTORY_SCREENS, PERSON_SCREENS } from "./person-screens.ts";
+import { CHINESE_SCREENS } from "./chinese-screens.ts";
 import { SECTION_SCREENS } from "./section-screens.ts";
 
-type Lesson = "lesson-0" | "lesson-1" | "lesson-2";
+type DocsBoard = "lesson-0" | "lesson-1" | "lesson-2" | "busy";
 
 interface Screen {
   readonly name: string;
-  readonly lesson?: Lesson;
+  readonly board?: DocsBoard;
+  readonly images?: string;
+  readonly joinCode?: string;
   readonly loggedOut?: boolean;
   readonly hash: string;
   readonly click?: string;
@@ -12,6 +16,7 @@ interface Screen {
   readonly clip?: string;
   readonly send?: string;
   readonly fill?: readonly (readonly [label: string, value: string])[];
+  readonly submit?: string;
   readonly attach?: "pending" | "refused";
   readonly focus?: string;
   readonly press?: string;
@@ -20,8 +25,10 @@ interface Screen {
   readonly text: string;
   readonly narrow?: boolean;
   readonly admin?: boolean;
+  readonly language?: string;
   readonly liveDown?: boolean;
   readonly noPresence?: boolean;
+  readonly linkFor?: string;
   readonly daysLater?: number;
   readonly history?: "more" | "loading";
   readonly sections?: "collapsed" | "expanded";
@@ -89,6 +96,7 @@ const SCREENS: readonly Screen[] = [
     name: "channel-menu",
     text: "Mark all as read",
   },
+  ...PERSON_SCREENS,
   ...SECTION_SCREENS,
   {
     click: "@grace actions",
@@ -144,15 +152,12 @@ const SCREENS: readonly Screen[] = [
     noPresence: true,
     text: "View profile",
   },
-  { hash: "#/people", name: "people", text: "ada" },
-  { hash: "#/agents", name: "agents", text: "release-bot" },
-  { hash: "#/roles", name: "roles", text: "Automatic" },
-  { hash: "#/roles/my-agents", name: "role", text: "triage-agent" },
-  { admin: true, hash: "#/roles/reviewers", name: "admin-role", text: "Rename" },
+  ...DIRECTORY_SCREENS,
   { hash: "#/people/release-bot", name: "profile", text: "Agent · owned by ada" },
   { hash: "#/people/triage-agent", name: "warning", text: "Went offline unexpectedly" },
   { hash: "#/people/release-bot", name: "wakes-on-mention", text: "Wakes on mention" },
   { hash: "#/people/rollback", name: "unreachable", text: "Unreachable:" },
+  { hash: "#/people/github", name: "no-reply-profile", text: "Posts only" },
   { admin: true, hash: "#/people/release-bot", name: "admin-profile", text: "Transfer to (a human's name)" },
   { admin: true, hash: "#/people/old-deploy-bot", name: "admin-deactivated", text: "Reactivate" },
   { admin: true, click: "Deactivate", hash: "#/people/release-bot", name: "confirm", text: "reactivate it later" },
@@ -214,84 +219,9 @@ const SCREENS: readonly Screen[] = [
     send: "Moved to #general/1, now #deploys/8 is closed. #deploys/999 is gone.",
     text: "/rollback",
   },
+  ...CHINESE_SCREENS,
   { hash: "#/channels/general", liveDown: true, name: "reconnecting", text: "Reconnecting…" },
 ];
 
-const THREAD_PANEL = 'aside[aria-label="Thread"]';
-const LAUNCH = "#/channels/launch";
-const LAUNCH_THREAD = "#/channels/launch/threads/1";
-const TICKET_THREAD = "#/channels/launch/threads/5";
-
-const LESSON_0: readonly Screen[] = [
-  { hash: TICKET_THREAD, lesson: "lesson-0", name: "learn-0-finished-board", text: "Approved. Ship it." },
-];
-
-const LESSON_1: readonly Screen[] = [
-  {
-    clip: "main",
-    fill: [
-      ["Your name", "ada"],
-      ["Your display name (optional)", "Ada Lovelace"],
-    ],
-    hash: "#/setup-link/the-secret-serve-printed",
-    lesson: "lesson-1",
-    loggedOut: true,
-    name: "learn-1-setup-link",
-    text: "Set up your cookout",
-  },
-  {
-    clip: "main",
-    fill: [["Code", "WDJB-MJHT"]],
-    hash: "#/approve",
-    lesson: "lesson-1",
-    name: "learn-1-approve",
-    text: "Approve a device",
-  },
-  { clip: "main", hash: "#/people", lesson: "lesson-1", name: "learn-1-people", text: "Grace Hopper" },
-];
-
-const LESSON_2: readonly Screen[] = [
-  {
-    click: "New channel",
-    clip: "nav",
-    hash: LAUNCH,
-    lesson: "lesson-2",
-    name: "learn-2-new-channel",
-    text: "Lowercase letters",
-  },
-  { hash: LAUNCH, lesson: "lesson-2", name: "learn-2-channel", text: "Who can read the landing page copy" },
-  {
-    clip: 'main article:has-text("Who can read the landing page copy")',
-    hash: LAUNCH,
-    lesson: "lesson-2",
-    name: "learn-2-reply",
-    text: "3 replies",
-  },
-  { clip: THREAD_PANEL, hash: LAUNCH_THREAD, lesson: "lesson-2", name: "learn-2-thread", text: "Thanks, Grace." },
-  {
-    clip: THREAD_PANEL,
-    focus: `${THREAD_PANEL} textarea`,
-    hash: LAUNCH_THREAD,
-    lesson: "lesson-2",
-    name: "learn-2-mention",
-    press: "@",
-    text: "Thanks, Grace.",
-  },
-  {
-    click: "Close thread",
-    clickIn: THREAD_PANEL,
-    clip: THREAD_PANEL,
-    focus: `${THREAD_PANEL} textarea`,
-    hash: LAUNCH_THREAD,
-    lesson: "lesson-2",
-    name: "learn-2-closed-thread",
-    press: "Backspace",
-    text: "Closed by",
-  },
-  { clip: "main", hash: LAUNCH, lesson: "lesson-2", name: "learn-2-closed-threads", text: "1 closed thread" },
-];
-
-const LEARN_SCREENS: readonly Screen[] = [...LESSON_0, ...LESSON_1, ...LESSON_2];
-
-export type { Lesson, Screen };
-export { LEARN_SCREENS, SCREENS };
+export type { DocsBoard, Screen };
+export { SCREENS };

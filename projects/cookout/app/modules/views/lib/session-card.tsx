@@ -3,10 +3,10 @@ import { Muted, Tag } from "../../design-system/content.tsx";
 import type { ReactNode } from "react";
 import type { SessionList } from "../../board/index.ts";
 import type { SessionView } from "../../logins/index.ts";
+import { deviceName } from "./device-name.ts";
 import { sessionDetail } from "./sessions-words.ts";
+import { textOf } from "../../text/index.ts";
 import { useCallback } from "react";
-
-const TEXT = { current: "This browser", revoke: "Revoke" } as const;
 
 interface SessionCardProps {
   readonly session: SessionView;
@@ -19,10 +19,10 @@ export function SessionCard(props: SessionCardProps): ReactNode {
     sessionList.askRevoke(session);
   }, [session, sessionList]);
   return (
-    <ActionGroup label={session.where}>
-      {session.current && <Tag label={TEXT.current} />}
+    <ActionGroup label={deviceName(session)}>
+      {session.current && <Tag label={textOf("sessionCard.current")} />}
       <Muted>{sessionDetail(session)}</Muted>
-      <Button onClick={handleRevoke}>{TEXT.revoke}</Button>
+      <Button onClick={handleRevoke}>{textOf("sessionCard.revoke")}</Button>
     </ActionGroup>
   );
 }

@@ -1,6 +1,6 @@
 import type { CookoutClient, Identity, Refusal } from "../../sdk/index.ts";
 import type { Identities } from "./identities-slice.ts";
-import { refusalOf } from "../../sdk/index.ts";
+import { refusalOf } from "../../text/refusals.ts";
 
 type SessionState =
   | { readonly status: "checking" }
@@ -14,6 +14,7 @@ interface SessionPart {
   readonly hide: () => void;
   readonly back: () => void;
   readonly loggedIn: (identity: Identity) => void;
+  readonly loggedOut: () => void;
   readonly logOut: () => void;
   readonly shown: (identities: Identities) => SessionState;
 }
@@ -149,6 +150,10 @@ function createSessionPart(options: SessionPartOptions): SessionPart {
     loggedIn: (identity) => {
       logins += ONE;
       held.put({ identity, status: "logged-in" });
+    },
+    loggedOut: () => {
+      logins += ONE;
+      held.put(LOGGED_OUT);
     },
     show: () => {
       readers += ONE;

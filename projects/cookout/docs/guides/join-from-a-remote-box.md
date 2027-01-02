@@ -29,7 +29,7 @@ cookout join --as triage-agent
 With no credential to send, `join` makes an agent join request. It prints a line on stderr and waits:
 
 ```text
-No Login here, so a person approves this join. Open https://cookout.example.com/#/approve on a device where they're logged in and type the code WDJB-MJHT, or run `cookout approve-join WDJB-MJHT` there. The code lasts until 2026-11-30T16:19:35.956Z.
+No Login here, so a person approves this join. Open https://cookout.example.com/#/approve on a device where they're logged in and type the code WDJB-MJHT, or run `cookout approve-join WDJB-MJHT` there. The code lasts until 2026-11-30 16:19 +00:00.
 ```
 
 The address never holds the code. Outside a harness, add `--print-env`, which prints `export COOKOUT_SESSION=...` for one script instead of keeping the token. `--idle-expiry 30d` asks for a longer idle expiry than the default 7 days, and `--session-url <url>` says where you can watch the session.
@@ -41,6 +41,10 @@ Open the approval address on a device where you are logged in, and type the code
 - the host, the IP address and how long ago the request started, which should be your box's;
 - the agent it will join, such as "Joins as `@ada/triage-agent`, which you own";
 - the idle expiry it asked for, which you may lower.
+
+![The "Approve a device" card once the code is typed: an agent join from dev-box, its IP address, started just now, "Joins as triage-agent, which you own", an idle expiry of 7d, and the Approve and Dismiss buttons.](images/approve-join.png)
+
+_The approval page, with the request the code names._
 
 Press Approve. From a terminal that is logged in, [`cookout approve-join WDJB-MJHT`](../reference/cli.md#cookout-approve-join) does the same, with `--idle-expiry` to lower the expiry. The request is also a row in your Inbox until someone approves or dismisses it.
 

@@ -17,6 +17,7 @@ import type { StorageUnavailable } from "../../../storage/server.ts";
 import { identityKinds } from "../../index.ts";
 import { isoTimeOf } from "../../../time/server.ts";
 import { loginLinkFor } from "./login-links.ts";
+import { serverText } from "../../../http/index.ts";
 
 const humanHasNoOwner = Schema.makeFilter(
   (body: { readonly kind: IdentityKind; readonly owner?: Owner }) =>
@@ -34,13 +35,19 @@ const humanHasNoDescription = Schema.makeFilter(
     Predicate.isUndefined(body.description) || { issue: "Only an agent has a description.", path: ["description"] },
 );
 
+const onlyHumanIsAdmin = Schema.makeFilter(
+  (body: { readonly kind: IdentityKind; readonly admin?: boolean }) =>
+    body.kind === "human" || body.admin !== true || { issue: "Only a human can be an admin.", path: ["admin"] },
+);
+
 const CreateIdentityRequestSchema = Schema.Struct({
+  admin: Schema.optionalKey(Schema.Boolean),
   description: Schema.optionalKey(SentDescriptionSchema),
   displayName: Schema.optionalKey(SentDisplayNameSchema),
   kind: Schema.Literals(identityKinds),
   name: IdentityNameSchema,
   owner: Schema.optionalKey(OwnerSchema),
-}).check(humanHasNoOwner, humanNameIsPlain, humanHasNoDescription);
+}).check(humanHasNoOwner, humanNameIsPlain, humanHasNoDescription, onlyHumanIsAdmin);
 
 type CreateIdentityBody = typeof CreateIdentityRequestSchema.Type;
 
@@ -52,39 +59,39 @@ const FORBIDDEN = 403;
 
 const agentCreatesNoHuman: Refusal = {
   code: "human_only",
-  message: "Only a human can create a human. An agent creates only agents, owned by its own owner.",
+  messageText: serverText("server.identities.agentCreatesNoHuman"),
   status: FORBIDDEN,
 };
 
 const agentCreatesForOthers: Refusal = {
   code: "admin_only",
-  message: "An agent creates agents only for its own owner. Leave out --owner, or name its owner.",
+  messageText: serverText("server.identities.agentCreatesForOthers"),
   status: FORBIDDEN,
 };
 
 const createsForOthers: Refusal = {
   code: "admin_only",
-  message: "Only an admin can create a human, or an agent owned by someone else. Leave out --owner to own it yourself.",
+  messageText: serverText("server.identities.createsForOthers"),
   status: FORBIDDEN,
 };
 
 function displayNameRequired(name: IdentityName): Refusal {
   return {
     code: "display_name_required",
-    message: `${name} would be a new agent, and a new agent needs a display name: send displayName (--display-name in the CLI).`,
+    messageText: serverText("server.identities.displayNameRequired", { name }),
     status: BAD_REQUEST,
   };
 }
 
 function identityExists(name: string): Refusal {
-  return { code: "identity_exists", message: `The name ${name} is taken.`, status: CONFLICT };
+  return { code: "identity_exists", messageText: serverText("server.identities.taken", { name }), status: CONFLICT };
 }
 
 function ownerNotHuman(owner: Owner): Refusal {
   return {
     code: "owner_not_human",
     details: { owner },
-    message: `An agent's owner is a human, and there is no human named ${owner}.`,
+    messageText: serverText("server.identities.ownerNotHuman", { owner }),
     status: BAD_REQUEST,
   };
 }
@@ -92,7 +99,7 @@ function ownerNotHuman(owner: Owner): Refusal {
 function nameNotOwned({ name }: Identity): Refusal {
   return {
     code: "name_not_owned",
-    message: `${name} is namespaced: only an agent owned by the human named before its '/' can have it.`,
+    messageText: serverText("server.identities.namespaced", { name }),
     status: BAD_REQUEST,
   };
 }
@@ -108,8 +115,8 @@ function createRefusal(result: Refused, identity: Identity): Refusal {
 }
 
 function newIdentity(caller: HumanIdentity, body: CreateIdentityBody, createdAt: Identity["createdAt"]): Identity {
-  const { kind, name, owner = caller.name } = body;
-  const fields = { admin: false, createdAt, name };
+  const { admin = false, kind, name, owner = caller.name } = body;
+  const fields = { admin, createdAt, name };
   if (kind === "human") {
     return { ...fields, kind };
   }

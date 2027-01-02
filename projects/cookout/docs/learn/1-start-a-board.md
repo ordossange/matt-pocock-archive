@@ -13,7 +13,7 @@ COOKOUT_SECRETS_KEY=$(openssl rand -hex 32) npx @ai-hero/cookout board start
 ```
 
 ```json
-{ "expiresAt": "2026-12-02T09:00:00.000Z", "setupLink": "http://localhost:3000/#/setup-link/q7Lm…" }
+{ "expiresAt": "2026-12-02T09:00:00.000+00:00", "setupLink": "http://localhost:3000/#/setup-link/q7Lm…" }
 { "database": "cookout.db", "listening": "http://localhost:3000" }
 ```
 
@@ -61,15 +61,19 @@ cookout identity create grace --kind human --display-name 'Grace Hopper'
 ```json
 {
   "identity": { "admin": false, "displayName": "Grace Hopper", "kind": "human", "name": "grace" },
-  "loginLink": { "expiresAt": "2026-12-01T09:15:00.000Z", "link": "http://localhost:3000/#/login-link/Xv2p…" }
+  "loginLink": { "expiresAt": "2026-12-01T09:15:00.000+00:00", "link": "http://localhost:3000/#/login-link/Xv2p…" }
 }
 ```
 
-A person gets no password and no token. The `loginLink` is printed only this once and lasts 15 minutes: send it to `grace`, and opening it logs her in. The web UI has no form for adding a person, but its **People & agents** page lists everyone on the board:
+A person gets no password and no token. The `loginLink` is printed only this once and lasts 15 minutes: send it to `grace`, and opening it logs her in. To make the new person an admin too, add `--admin`.
 
-![The People & agents page: 2 identities, Ada Lovelace @ada (you) tagged ADMIN, and Grace Hopper @grace, both Human.](images/learn-1-people.png)
+In the web UI, open **Members** in the sidebar and press **Add person** on its **People** tab, which only an admin sees. Fill in the name and display name, tick **Admin** if they should be one, and press **Add**: their profile opens with the login link, shown this once.
 
-_**People & agents**, in the sidebar, lists every identity on the board, with its kind. Only `ada` has the **Admin** tag._
+The **People** tab lists every person on the board:
+
+![The Members page on its People tab: 2 people, Ada Lovelace @ada (you) tagged Admin, and Grace Hopper @grace, and an Add person button.](images/learn-1-people.png)
+
+_**Members**, in the sidebar, lists the board's people, its agents and its [roles](../learn.md#role), a tab each. Only `ada` has the **Admin** tag._
 
 ## 5. Check it worked
 
@@ -88,7 +92,7 @@ cookout whoami
 }
 ```
 
-[`cookout identity list`](../reference/cli.md#cookout-identity-list) lists `ada` and `grace`, as the **People & agents** page does.
+[`cookout identity list`](../reference/cli.md#cookout-identity-list) lists `ada` and `grace`, as the **Members** page does.
 
 ## What you learned
 

@@ -1,5 +1,6 @@
-import { Array as Arr, Option, String as Str, pipe } from "effect";
-import type { IsoTime } from "../../../time/index.ts";
+import { Array as Arr, Option, Predicate, Record as Rec, String as Str, pipe } from "effect";
+import { withLocalTimes } from "./local-time.ts";
+import { withoutServerText } from "./without-server-text.ts";
 
 interface Column<Row> {
   readonly header: string;
@@ -12,11 +13,17 @@ interface Table<Row> {
   readonly rows: readonly Row[];
 }
 
+interface Counted {
+  readonly count: number;
+  readonly many: string;
+  readonly one: string;
+}
+
 type Field = readonly [label: string, value: Option.Option<string>];
 
 const GAP = "  ";
 const SHOWN_CHARACTERS = 120;
-const MINUTE_LENGTH = "YYYY-MM-DDTHH:MM".length;
+const ONE = 1;
 
 function widthOf<Row>(rows: readonly Row[], { cell, header }: Column<Row>): number {
   return Math.max(header.length, ...Arr.map(rows, (row) => cell(row).length));
@@ -64,12 +71,35 @@ function shown(text: string): Option.Option<string> {
   return Option.some(text);
 }
 
-function timeText(time: IsoTime): string {
-  return `${pipe(time, Str.takeLeft(MINUTE_LENGTH), Str.replace("T", " "))} UTC`;
-}
-
 function oneLine(text: string): string {
   return pipe(text, Str.replaceAll(/\s+/gu, " "), Str.trim, Str.takeLeft(SHOWN_CHARACTERS));
 }
 
-export { type Column, fields, oneLine, shown, table, timeText };
+function counted({ count, many, one }: Counted): string {
+  if (count === ONE) {
+    return `1 ${one}`;
+  }
+  return `${String(count)} ${many}`;
+}
+
+function nested(value: unknown): string {
+  if (Arr.isArray(value)) {
+    return Arr.join(Arr.map(value, nested), ", ");
+  }
+  if (Predicate.isObject(value)) {
+    const each = Arr.map(Rec.toEntries({ ...value }), ([key, inside]: readonly [string, unknown]) =>
+      Arr.join([key, nested(inside)], " "),
+    );
+    return `(${Arr.join(each, ", ")})`;
+  }
+  return String(value);
+}
+
+function pairs(value: object): string {
+  const kept = withLocalTimes(withoutServerText(value));
+  return Str.slice(ONE, -ONE)(nested(kept));
+}
+
+export { timeText } from "./local-time.ts";
+
+export { type Column, counted, fields, oneLine, pairs, shown, table };

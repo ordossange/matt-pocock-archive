@@ -1,10 +1,12 @@
 import { Argument, Command, Flag } from "effect/cli";
 import { Effect, FileSystem, Option } from "effect";
 import { avatarLimits, avatarTooLargeRefusal } from "../../../avatars/index.ts";
-import { printStillJsonLine, refused } from "./output.ts";
+import { printLine, refused } from "./output.ts";
 import type { AgentSessionStateNeeds } from "./agent-session-state.ts";
 import type { CallFailure } from "./adapters/call-failure.ts";
+import type { Identity } from "../../../identities/index.ts";
 import { callServer } from "./adapters/sdk.ts";
+import { englishOf } from "../../../text/server-text.ts";
 
 type Local<Value> = Effect.Effect<Value, CallFailure, AgentSessionStateNeeds>;
 
@@ -19,7 +21,10 @@ function readAvatar(file: string): Local<Uint8Array> {
     const fs = yield* FileSystem.FileSystem;
     const info = yield* fs.stat(file).pipe(Effect.mapError(() => usage(`There is no file at ${file}.`)));
     if (Number(info.size) > avatarLimits.maximumBytes) {
-      return yield* Effect.fail({ ...avatarTooLargeRefusal, message: `${file}: ${avatarTooLargeRefusal.message}` });
+      return yield* Effect.fail({
+        code: avatarTooLargeRefusal.code,
+        message: `${file}: ${englishOf(avatarTooLargeRefusal.messageText)}`,
+      });
     }
     return yield* fs.readFile(file).pipe(Effect.mapError(() => usage(`${file} can't be read.`)));
   });
@@ -36,7 +41,16 @@ function whose(agent: Option.Option<string>): Local<string> {
   });
 }
 
-function setAvatar(file: string, agent: Option.Option<string>): Local<Readonly<Record<string, unknown>>> {
+interface AvatarSet {
+  readonly avatar: Identity["avatar"];
+  readonly identity: Identity["name"];
+}
+
+function avatarText({ identity }: AvatarSet): string {
+  return `Set the avatar of @${identity}.`;
+}
+
+function setAvatar(file: string, agent: Option.Option<string>): Local<AvatarSet> {
   return Effect.gen(function* setOneAvatar() {
     const png = yield* readAvatar(file);
     const name = yield* whose(agent);
@@ -57,7 +71,7 @@ const avatarSetCommand = Command.make(
   ({ agent, file }) =>
     Effect.matchEffect(setAvatar(file, agent), {
       onFailure: refused,
-      onSuccess: printStillJsonLine,
+      onSuccess: (line) => printLine({ line, text: avatarText }),
     }),
 ).pipe(
   Command.withDescription(

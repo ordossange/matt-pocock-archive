@@ -1,4 +1,5 @@
 import { Args, Command, Options } from "@effect/cli";
+import { duplicateCmd } from "./course-duplicate";
 import { entityIdArg } from "../entity-id";
 import { Effect } from "effect";
 import { courseSearchCmd } from "./search";
@@ -175,7 +176,8 @@ DEPTH
 
 DRAFT OR COMMIT
   Defaults to the Draft. Pass --commit <id> to pin a Commit (find ids with
-  'cvm commit list'); an unknown id exits 2.
+  'cvm commit list'; its shortId, or any longer unique prefix, works too); an
+  unknown id exits 2, a prefix more than one Commit starts with exits 3.
 
 NOTE ON FLAG ORDER
   Options must come BEFORE the positional id (e.g. 'tree --depth all <id>', NOT
@@ -313,6 +315,10 @@ VERBS
   publish <id>         WRITE: release the Main Branch's head Commit
                        (--commit <id>, head only), or Commit the Draft and
                        release that (--name vX.Y.Z), landing it in Dropbox.
+  duplicate <id>       WRITE: copy the Course under a new name (--name
+                       required): the --branch Branch's Draft, else main's
+                       head, else the 'draft' Branch, else an empty Course.
+                       LOCAL-ONLY, a Sidecar Job (--no-wait).
   publish reconcile <id>
                        WRITE: reconcile a Publish cut off mid-run against the
                        receipt: landed, or failed (refused while its Publish
@@ -339,6 +345,7 @@ export const courseCommand = Command.make("course").pipe(
     commitCmd,
     revertCmd,
     publishCmd,
+    duplicateCmd,
     memberCmd,
     courseSearchCmd,
   ])

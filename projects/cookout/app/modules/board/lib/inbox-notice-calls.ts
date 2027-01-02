@@ -14,7 +14,7 @@ import { oldestOf, queryOf } from "./inbox-read.ts";
 import type { Failure } from "./failure.ts";
 import type { InboxClient } from "./inbox-read.ts";
 import { failure } from "./failure.ts";
-import { refusalOf } from "../../sdk/index.ts";
+import { refusalOf } from "../../text/refusals.ts";
 
 type MarkAllState = { readonly status: "idle" } | { readonly status: "marking" } | Failure;
 
@@ -22,6 +22,7 @@ interface InboxCallsState {
   readonly markAll: MarkAllState;
   readonly markChannel: (Refusal & { readonly channel: ChannelName }) | null;
   readonly menu: Refusal | null;
+  readonly updateRefusal: Refusal | null;
 }
 
 type InboxCallsClient = InboxClient &
@@ -113,7 +114,7 @@ function nudgeCalls({
 }
 
 function noticeCalls(calling: Calling): NoticeCalls {
-  const { apply, client } = calling;
+  const { apply, client, put } = calling;
   const after = queued();
   return {
     ...nudgeCalls(calling),
@@ -142,7 +143,12 @@ function noticeCalls(calling: Calling): NoticeCalls {
     },
     updateBoard: () => {
       after(async () => {
-        await client.updateBoard();
+        try {
+          await client.updateBoard();
+          put({ updateRefusal: null });
+        } catch (error: unknown) {
+          put({ updateRefusal: refusalOf(error) });
+        }
       });
     },
   };

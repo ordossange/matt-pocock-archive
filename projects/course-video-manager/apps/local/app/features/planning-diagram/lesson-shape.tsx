@@ -7,7 +7,6 @@ import {
   useValue,
   type RecordProps,
 } from "tldraw";
-import { useLayoutEffect, useRef } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePlanningRuntime } from "./planning-context";
@@ -19,13 +18,11 @@ import {
   type LessonShape,
 } from "./lesson-shape-type";
 import { DEFAULT_PRIORITY } from "@/packages/planning-diagram/store";
+import { lessonPriorityIn } from "@/packages/planning-diagram/lesson-priority";
 import { PriorityBadge } from "./priority-badge";
 import type { PlanningVideo } from "./lesson-videos";
 import { colourHex } from "./section-colours";
 import { TitleInput } from "./title-input";
-
-const TITLE_CHROME_HEIGHT = 40;
-const VIDEOS_CHROME_HEIGHT = 14;
 
 export class LessonShapeUtil extends BaseBoxShapeUtil<LessonShape> {
   static override type = LESSON_SHAPE_TYPE;
@@ -77,7 +74,9 @@ function useLessonView(runtime: PlanningRuntime | null, shape: LessonShape) {
       return {
         videos: runtime.videos.of(shape.props.lessonId),
         title: lesson?.title ?? shape.props.seenTitle,
-        priority: lesson?.priority ?? DEFAULT_PRIORITY,
+        priority:
+          lessonPriorityIn(runtime.state.get(), shape.props.lessonId)
+            ?.priority ?? DEFAULT_PRIORITY,
         colour: sectionColour(
           runtime,
           lesson?.sectionId ?? (shape.props.sectionId || null)
@@ -110,7 +109,6 @@ function LessonBox({ shape }: { shape: LessonShape }) {
     () => editor.getEditingShapeId() === shape.id,
     [editor, shape.id]
   );
-  const { heading, videos } = useFitRoom(shape, runtime, view?.deleted);
   if (!view || !runtime) return null;
 
   return (
@@ -125,8 +123,9 @@ function LessonBox({ shape }: { shape: LessonShape }) {
         role="group"
         aria-label={view.title}
         aria-invalid={view.overlapping}
+        data-lesson-box-clip
         className={cn(
-          "flex h-full w-full flex-col justify-between gap-2 rounded-2xl border-2 px-4 py-3",
+          "flex h-full w-full flex-col justify-between gap-2 overflow-hidden rounded-2xl border-2 px-4 py-3",
           view.deleted && "border-dashed",
           view.overlapping && "ring-2 ring-red-500/40"
         )}
@@ -136,7 +135,7 @@ function LessonBox({ shape }: { shape: LessonShape }) {
           backgroundColor: view.deleted ? "#7f1d1d33" : `${view.colour}14`,
         }}
       >
-        <div ref={heading} className="flex flex-col items-start gap-2">
+        <div className="flex flex-col items-start gap-2">
           {isEditing && !view.deleted ? (
             <TitleInput
               label="Lesson title"
@@ -155,12 +154,10 @@ function LessonBox({ shape }: { shape: LessonShape }) {
           />
         </div>
         {!view.deleted && (
-          <div ref={videos}>
-            <LessonVideos
-              videos={view.videos}
-              onAdd={() => runtime.videos.requestAdd(shape.props.lessonId)}
-            />
-          </div>
+          <LessonVideos
+            videos={view.videos}
+            onAdd={() => runtime.videos.requestAdd(shape.props.lessonId)}
+          />
         )}
       </div>
     </HTMLContainer>
@@ -247,32 +244,4 @@ function LessonVideos({
       </button>
     </div>
   );
-}
-
-function useFitRoom(
-  shape: LessonShape,
-  runtime: PlanningRuntime | null,
-  deleted: boolean | undefined
-) {
-  const heading = useRef<HTMLDivElement>(null);
-  const videos = useRef<HTMLDivElement>(null);
-  const shapeId = shape.id;
-  useLayoutEffect(() => {
-    const top = heading.current;
-    if (!top || !runtime) return;
-    const bottom = videos.current;
-    const fit = () =>
-      runtime.lessonBoxUpkeep.fit(shapeId, {
-        heading: Math.ceil(top.offsetHeight + TITLE_CHROME_HEIGHT),
-        videos: bottom
-          ? Math.ceil(bottom.offsetHeight + VIDEOS_CHROME_HEIGHT)
-          : 0,
-      });
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(top);
-    if (bottom) observer.observe(bottom);
-    return () => observer.disconnect();
-  }, [runtime, shapeId, deleted]);
-  return { heading, videos };
 }

@@ -52,6 +52,7 @@ const EXIT_CODES: Record<string, number> = {
   // first, like PublishValidationError.
   PublishReconcileRefusedError: 3,
   NotHeadCommitError: 3,
+  AmbiguousCommitIdError: 3,
   RevertRefusedError: 3,
   // A write refused because it targeted a non-Draft (Pending/Published)
   // version — invalid input, like PublishValidationError.
@@ -89,6 +90,11 @@ const EXIT_CODES: Record<string, number> = {
   LearningGoalDependencyLoopError: 9,
   NotAllowedError: 10,
   BranchRefusedError: 3,
+  DuplicateCourseNameError: 3,
+  CourseDuplicateRefusedError: 3,
+  CourseDuplicateFailedError: 4,
+  CourseDuplicateInterruptedError: 4,
+  CourseDuplicateLostError: 4,
   OffTargetBranchError: 3,
   BranchUpdateRefusedError: 3,
   ConflictRefusedError: 3,
@@ -99,7 +105,6 @@ const EXIT_CODES: Record<string, number> = {
   AgentRefusedError: 3,
   // Defensive: domain error tags that could leak through a command.
   UnknownDBServiceError: 4,
-  CommitNameTakenError: 4,
   CommitCopyIncompleteError: 4,
   // The deployed API rejected the token — unknown, expired or revoked; it
   // never says which. This gets a code of its OWN because "your token expired"

@@ -7,7 +7,7 @@
     "blog": "https://aihero.dev",
     "company": "AI Hero"
   },
-  "last_sync": "2026-12-31 14:15:14",
+  "last_sync": "2027-01-02 21:25:56",
   "repos": {
     "sandcastle": {
       "name": "sandcastle",
@@ -28,42 +28,42 @@
       "html_url": "https://github.com/mattpocock/course-video-manager",
       "description": null,
       "language": "TypeScript",
-      "stars": 1013,
-      "pushed_at": "2026-12-29T03:47:10Z",
+      "stars": 1022,
+      "pushed_at": "2027-01-02T08:54:22Z",
       "license": null,
       "branch": "main",
-      "head_sha": "630aad8f643d75803a3841445c54e9a9b81cccb1",
+      "head_sha": "55c32fb744384f9b6b4e509a420bef96672c0583",
       "fork": false,
-      "size_kb": 36652,
-      "_change_key": "630aad8f643d75803a3841445c54e9a9b81cccb1"
+      "size_kb": 37544,
+      "_change_key": "55c32fb744384f9b6b4e509a420bef96672c0583"
     },
     "cookout": {
       "name": "cookout",
       "html_url": "https://github.com/mattpocock/cookout",
       "description": null,
       "language": "TypeScript",
-      "stars": 553,
-      "pushed_at": "2026-12-31T01:45:20Z",
+      "stars": 1300,
+      "pushed_at": "2027-01-02T13:15:35Z",
       "license": "MIT",
       "branch": "main",
-      "head_sha": "95d05446b5dae39dab7810d761b9ac15043406e6",
+      "head_sha": "6ee9566bf835e85a3563f63c193bf431b69d9836",
       "fork": false,
-      "size_kb": 32294,
-      "_change_key": "95d05446b5dae39dab7810d761b9ac15043406e6"
+      "size_kb": 36074,
+      "_change_key": "6ee9566bf835e85a3563f63c193bf431b69d9836"
     },
     "skills": {
       "name": "skills",
       "html_url": "https://github.com/mattpocock/skills",
       "description": "Skills for Real Engineers. Straight from my .agents directory.",
       "language": "Shell",
-      "stars": 359448,
-      "pushed_at": "2026-12-28T16:13:44Z",
+      "stars": 365628,
+      "pushed_at": "2027-01-02T11:00:57Z",
       "license": "MIT",
       "branch": "main",
-      "head_sha": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "head_sha": "03e803c058c5ce2c73de44cf0ebadb3945e136a4",
       "fork": false,
-      "size_kb": 2767,
-      "_change_key": "558baad362af1352fb24c7998d758ba15ed8d581"
+      "size_kb": 2791,
+      "_change_key": "03e803c058c5ce2c73de44cf0ebadb3945e136a4"
     },
     "cookout-decisions": {
       "name": "cookout-decisions",
@@ -633,10 +633,10 @@
       "pushed_at": "2024-09-14T12:35:46Z",
       "license": "NOASSERTION",
       "branch": "main",
-      "head_sha": "757f8d0d81dac62721ccad9bdaa19eeb37604763",
+      "head_sha": "unknown",
       "fork": false,
       "size_kb": 256,
-      "_change_key": "757f8d0d81dac62721ccad9bdaa19eeb37604763"
+      "_change_key": "2024-09-14T12:35:46Z"
     },
     "total-typescript-book-085": {
       "name": "total-typescript-book-085",
@@ -857,10 +857,10 @@
       "pushed_at": "2024-09-14T12:35:06Z",
       "license": "NOASSERTION",
       "branch": "main",
-      "head_sha": "948a00e8d59c838d89a4c7fddf7acd089bd0f73d",
+      "head_sha": "unknown",
       "fork": false,
       "size_kb": 268,
-      "_change_key": "948a00e8d59c838d89a4c7fddf7acd089bd0f73d"
+      "_change_key": "2024-09-14T12:35:06Z"
     },
     "total-typescript-book-010": {
       "name": "total-typescript-book-010",
@@ -2434,7 +2434,7 @@
       "files": 1
     },
     "5b3d76ea21f5f698aefded47a9cea3b1": {
-      "updated_at": "2026-12-25T01:28:01Z",
+      "updated_at": "2027-01-01T08:10:01Z",
       "files": 2
     },
     "76711613ba7679dd2414d3fed1b68889": {

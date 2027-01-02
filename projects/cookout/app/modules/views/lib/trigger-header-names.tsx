@@ -1,3 +1,4 @@
+import { rowText, textOf } from "../../text/index.ts";
 import { Muted } from "../../design-system/content.tsx";
 import type { ReactNode } from "react";
 import type { TriggerSnapshot } from "../../composer/index.ts";
@@ -20,5 +21,5 @@ export function TriggerHeaderNames(props: TriggerHeaderNamesProps): ReactNode {
   if (names.length === NONE) {
     return null;
   }
-  return <Muted>{`Sends headers: ${names.join(", ")}`}</Muted>;
+  return <Muted>{textOf("triggerHeaderNames.sendsHeaders", { names: rowText(names) })}</Muted>;
 }

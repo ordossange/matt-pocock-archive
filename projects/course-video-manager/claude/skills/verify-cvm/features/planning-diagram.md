@@ -48,7 +48,9 @@ colours) is saved per Course in `planning_diagram`.
   `planning-diagram:<courseId>:descriptions-hidden`.
 - **Lesson boxes** — a Draft Lesson (ghost or real) drawn as a box in its
   Section's colour, always behind goal boxes and arrows, with its Lesson's
-  priority as a filled pill in the app's P1/P2/P3 colours. The palette's
+  priority as a filled pill in the app's P1/P2/P3 colours: its most
+  important goal's priority, following its goals live, or its own
+  `lesson.priority` when it holds none. The palette's
   `Add missing Lessons (N)` places every Lesson with no box near its
   Section's goals. Double-click a box, or `Rename` in its right-click menu,
   to edit the Lesson's title (Enter or clicking away saves, Escape cancels):
@@ -63,8 +65,8 @@ colours) is saved per Course in `planning_diagram`.
   Lesson has no box. A goal box is never a child shape of a Lesson box; a
   goal in a Lesson with a box has its position relative to the box, so
   dragging a Lesson box moves only the box and writes its position and its
-  goals' (resizing it moves nothing; alt-drag copies only the box). Making, placing, moving or resizing a Lesson box, or its
-  automatic grow, puts a goal whose centre it alone now covers in that Lesson,
+  goals' (resizing it moves nothing; alt-drag makes a new Lesson, same title and
+  Section, with a box of its own and none of the goals). Making, placing, moving or resizing a Lesson box puts a goal whose centre it alone now covers in that Lesson,
   and a goal of its Lesson the box leaves behind leaves it, staying where it
   is. A goal moved to
   another Lesson elsewhere (`cvm learning-goal set-lesson`) is drawn inside
@@ -75,9 +77,13 @@ colours) is saved per Course in `planning_diagram`.
   right-click menu): a dialog names the Video (prefilled like the course
   view's, e.g. `Problem`, `Solution`) and it WRITES a `video` row in that
   Lesson through `/api/lessons/:lessonId/add-video`. A title the Lesson
-  already has is refused with a toast and the dialog stays open. A box grows
-  (down only) so its title and its Videos fit whole; it never grows for its
-  goals, so dropping a goal across its edge leaves its size alone.
+  already has is refused with a toast and the dialog stays open. A box
+  never grows or resizes itself (personal-wiki#1258): not for its title, its
+  Videos or its goals. What doesn't fit is clipped at its edge. A goal of its
+  Lesson that has to be drawn back inside it (joined elsewhere, or its box
+  grew taller at the edge) overlaps another goal if there's no free spot.
+  A box made by "Add missing Lessons", or placed from the tray, starts big
+  enough for its Lesson's goals and Videos.
   `Remove from Diagram` in its right-click menu takes the Lesson box off and
   its goals out of the Lesson: their boxes stay where they are, grey and
   labelled "No Lesson", and the Lesson is listed in the tray again (Ctrl+Z
@@ -98,8 +104,10 @@ colours) is saved per Course in `planning_diagram`.
   colour, and the Order Violations update at once.
 - **Priority on a selection** — right-click any mix of goal and Lesson
   boxes: `Priority` (P1, P2, P3) sets it on every one of them, checked when
-  they all share one. A goal's WRITES `learning_goal.priority`, a Lesson's
-  the Draft's `lesson.priority`. Undo puts back the goals' priorities only.
+  they all share one. A goal's WRITES `learning_goal.priority`, a goal-less
+  Lesson's the Draft's `lesson.priority`. A Lesson box with goals is left
+  out (its goals set its priority), so it alone offers no `Priority`. Undo
+  puts back the goals' priorities only.
 - **Planning Flags** — a goal whose prerequisite is in a later Lesson of its
   Section shows an amber "Lesson order" pill, and its arrow an amber glow; a
   prerequisite in a later Section's Lesson shows a fuchsia "Section order"
@@ -141,16 +149,19 @@ Seed a synthetic Course and goals first, so nothing real is on screen:
 ```bash
 # AB="$V ab <run>" from the skill's launch step — this run's own browser and server.
 C=$($V tiny-course <run> | tail -1)
-$V cvm <run> section tree <sectionId>  # read a Lesson id ('course get $C' gives the Section id)
-$V cvm <run> learning-goal create --course $C --lesson <lessonId> --title "Read a synthetic type"
-$V cvm <run> learning-goal create --course $C --title "Write a synthetic generic"   # no Lesson
+# main has no Draft: edit the Tiny Course's `draft` Branch, on every call.
+$V cvm <run> --branch draft course get $C      # the Section id
+$V cvm <run> --branch draft section tree <sectionId>  # a Lesson id
+$V cvm <run> --branch draft learning-goal create --course $C --lesson <lessonId> --title "Read a synthetic type"
+$V cvm <run> --branch draft learning-goal create --course $C --title "Write a synthetic generic"   # no Lesson
 $V guard <run> baseline
 ```
 
-Open it the way Matt does, then place two goals:
+Open it the way Matt does, on that Branch (main's diagram is read-only), then
+place two goals:
 
 ```bash
-$AB open "/courses/$C"
+$AB open "/courses/$C?branch=draft"
 $AB find role button click --name "Actions"
 $AB find role menuitem click --name "Open Planning Diagram"
 $AB snapshot -i -c          # the tray lists button "<title> P2" per goal
@@ -215,8 +226,10 @@ What proves it works:
   goals inside after a reload;
 - a goal dropped into a Lesson box has that `lesson_id`, and `cvm course
 graph` shows it, after a reload too;
-- Priority on two Lesson boxes and two goal boxes leaves all four rows at
-  that priority, and their pills show it after a reload;
+- Priority on two goal-less Lesson boxes and two goal boxes leaves all four
+  rows at that priority, and their pills show it after a reload; a Lesson
+  box with goals keeps its `lesson.priority` row and shows its most
+  important goal's;
 - a Video added from a Lesson box is a `video` row with that `lesson_id`,
   listed in the box at once and after a reload;
 - a Lesson deleted from its box is `archived` in `lesson`, its goals'

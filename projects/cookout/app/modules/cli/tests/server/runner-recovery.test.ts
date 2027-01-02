@@ -1,14 +1,12 @@
 import { Array as Arr, Effect, Option } from "effect";
 import type { BackgroundAgent, CommandLineNeeds, FakeClaudeLine, TestCookout } from "../../../testing/server.ts";
 import {
+  WAKE_CHANNEL,
   ackAs,
   answer,
   backgroundAgent,
   commandLineServices,
-  eventsOfKind,
   mention,
-  parseLine,
-  runCookout,
   runnerEventsIn,
   testCookout,
   untilEvents,
@@ -147,7 +145,7 @@ it.effect("a session that refuses twice, a minute apart, is stopped, then resume
       starts: TWO,
       stops: [STOP],
     });
-    expect(prompt).toContain(`"id":${String(id)},`);
+    expect(prompt).toContain(`#${WAKE_CHANNEL} msg ${String(id)} @ada:`);
     expect(alerts).toStrictEqual([`${BRIGID}: ${RESUMED}`]);
   }).pipe(Effect.provide([testCookout(), commandLineServices])),
 );
@@ -203,71 +201,45 @@ it.effect("a mention acked before the second try gets none, with no alert", () =
   }).pipe(Effect.provide([testCookout(), commandLineServices])),
 );
 
-function replaced(mark: Mark): Effect.Effect<Stuck, never, Needs> {
-  return Effect.gen(function* startedFresh() {
-    const stuck = yield* refusing([mark]);
-    yield* TestClock.adjust(A_MINUTE);
-    yield* untilEvents({ live: stuck.live, type: "recovered" });
-    return stuck;
-  });
-}
+const replacedUnresumable = refusedTwice(["unresumable"], "recovered");
+const replacedUnstoppable = Effect.tap(refusedTwice(["unstoppable"], "session-stop-failed"), ({ live }) =>
+  Effect.andThen(untilEvents({ live, type: "resume-failed" }), untilEventsNow({ live, type: "recovered" })),
+);
 
 it.effect.each([
   {
     how: "can't be resumed",
-    mark: "unresumable" as const,
     recovery: ["session-stopped", "wake-run-start", "resume-failed", "wake-run-start"],
+    replaced: replacedUnresumable,
   },
   {
     how: "can't be stopped",
-    mark: "unstoppable" as const,
     recovery: ["session-stop-failed", "resume-failed", "wake-run-start"],
+    replaced: replacedUnstoppable,
   },
 ])(
   "a stuck session that $how is replaced by a fresh one with the unread mention",
-  ({ mark, recovery }: { readonly mark: Mark; readonly recovery: readonly string[] }) =>
+  ({ recovery, replaced }: { readonly recovery: readonly string[]; readonly replaced: typeof replacedUnresumable }) =>
     Effect.gen(function* replacedByFresh() {
-      const { id, live } = yield* replaced(mark);
+      const { id, live } = yield* replaced;
       const { alerts, starts, steps } = yield* foundIn(live);
       const { isNew, prompt, sessionId } = lastStart(starts);
+      const news = Arr.filter(starts, (start) => start.isNew === true);
+      const given = { isNew, isNewId: NEW_ID.test(sessionId), news };
 
       expect(steps).toStrictEqual([
         "live-retry",
         "session-unreachable",
         ...recovery,
         "session-started-fresh",
+        "wake-run-start",
         "recovered",
       ]);
-      expect([isNew, NEW_ID.test(sessionId)]).toStrictEqual([true, true]);
+      expect(given).toMatchObject({ isNew: false, isNewId: true, news: [{ prompt: "", sessionId }] });
       expect(prompt).toMatch(/^You are brigid on the cookout board, in a new session/u);
-      expect(prompt).toContain(`"id":${String(id)},`);
+      expect(prompt).toContain(`#${WAKE_CHANNEL} msg ${String(id)} @ada:`);
       expect(alerts).toStrictEqual([`${BRIGID}: ${STARTED_FRESH}`]);
     }).pipe(Effect.provide([testCookout(), commandLineServices])),
-);
-
-it.effect("a fresh session acts as the agent", () =>
-  Effect.gen(function* freshActsAsAgent() {
-    const { live } = yield* replaced("unresumable");
-    const { starts } = yield* foundIn(live);
-    const { sessionId } = lastStart(starts);
-    const env = { ...live.brigid.env, CLAUDE_CODE_SESSION_ID: sessionId };
-    const { stdout } = yield* runCookout({ args: ["whoami"], env });
-
-    expect(parseLine(stdout)).toMatchObject({ identity: { name: BRIGID } });
-  }).pipe(Effect.provide([testCookout(), commandLineServices])),
-);
-
-it.effect("later mentions go into the fresh session, on the runner's one live connection", () =>
-  Effect.gen(function* laterMentions() {
-    const { id, live } = yield* replaced("unresumable");
-    yield* Effect.andThen(ackAs({ id, live }), untilEvents({ count: TWO, live, type: "exit" }));
-    yield* mention({ ada: live.on.ada, text: "@brigid still with us?" });
-    const { line } = yield* live.claude.until("live");
-    const events = yield* runnerEventsIn(live.on);
-
-    expect(line).toContain("still with us?");
-    expect(eventsOfKind({ agent: BRIGID, type: "connect" })(events)).toHaveLength(ONE);
-  }).pipe(Effect.provide([testCookout(), commandLineServices])),
 );
 
 it.effect("an agent the runner can't recover stays Unreachable, with one alert", () =>

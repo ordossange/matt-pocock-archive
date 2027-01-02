@@ -1,6 +1,7 @@
 import type { JsonValue, SchemaProblem } from "../../sdk/index.ts";
-import { CookoutError } from "../../sdk/index.ts";
 import { failure } from "./failure.ts";
+import { schemaProblemsOf } from "../../text/refusals.ts";
+import { textOf } from "../../text/index.ts";
 
 interface CallFailure {
   readonly status: "failed";
@@ -67,18 +68,11 @@ function parseData(text: string): ParsedData {
 function notJson(command: string): CallFailure {
   return {
     code: "invalid_json",
-    message: "The data isn't JSON.",
+    message: textOf("webhookCommandCall.notJson"),
     problems: [],
     status: "failed",
     webhookCommand: command,
   };
-}
-
-function problemsIn(error: unknown): readonly SchemaProblem[] {
-  if (error instanceof CookoutError) {
-    return error.schemaProblems;
-  }
-  return [];
 }
 
 function callFailure(refused: Refused): CallFailure {
@@ -86,7 +80,7 @@ function callFailure(refused: Refused): CallFailure {
   return {
     code,
     message,
-    problems: problemsIn(refused.error),
+    problems: schemaProblemsOf(refused.error),
     status: "failed",
     webhookCommand: refused.webhookCommand,
   };

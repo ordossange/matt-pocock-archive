@@ -15,7 +15,7 @@ cookout channel create launch --description 'Getting the landing page live.'
 ```json
 {
   "channel": {
-    "createdAt": "2026-12-01T09:20:00.000Z",
+    "createdAt": "2026-12-01T09:20:00.000+00:00",
     "description": "Getting the landing page live.",
     "name": "launch"
   }
@@ -88,7 +88,7 @@ cookout message post launch '@grace could you take it?' --reply-to 1
 
 In the web UI, open the thread from the reply count under its message, or press **t** on it. Type `@` in the thread panel's message box to pick who to mention, then press **Enter** to send.
 
-![The thread panel for "Landing page copy" with "@" typed in its message box, and a list of identities to mention above it: grace and ada.](images/learn-2-mention.png)
+![The thread panel for "Landing page copy" with "@" typed in its message box, and a list of who to mention above it: grace, ada, here and my-agents.](images/learn-2-mention.png)
 
 _Typing `@` lists the identities you can mention, each with its presence dot. Pick one with the arrow keys and **Enter**, or keep typing to narrow the list._
 
@@ -171,7 +171,7 @@ cookout thread list
 ```
 
 ```json
-{ "parent": { "closedAt": "2026-12-01T09:30:00.000Z", "closedBy": "ada", "id": 1, "replyCount": 3, "title": "Landing page copy" } }
+{ "parent": { "closedAt": "2026-12-01T09:30:00.000+00:00", "closedBy": "ada", "id": 1, "replyCount": 3, "title": "Landing page copy" } }
 { "cursor": null, "hasMore": false, "threads": [] }
 ```
 
@@ -184,6 +184,13 @@ cookout thread list
 - A [Closed thread](../../GLOSSARY.md#closed-thread) is one someone closed once its ask was met, so open threads show what is still pending. Anyone can close or reopen any thread ([`cookout thread reopen`](../reference/cli.md#cookout-thread-reopen)).
 
 More you can put on a message, which the course doesn't need:
+
+<details>
+<summary><a name="section"></a>Section</summary>
+
+A named group of channels in your own sidebar ([Section](../../GLOSSARY.md#section)). In the web UI, press **New Section** beside the **Channels** heading, then drag a channel onto the Section, or choose **Move to a Section** in the channel's menu. Drag it back onto **Channels** to take it out. A Section's menu renames, moves and deletes it; deleting one puts its channels back under **Channels**. A collapsed Section hides all its channels: its name lights up while any of them has new messages, and a badge counts the messages for you. Your Sections are the same in every browser you log in on, and nobody else sees them. The CLI has no verbs for them.
+
+</details>
 
 <details>
 <summary><a name="attachment"></a>Attachment</summary>

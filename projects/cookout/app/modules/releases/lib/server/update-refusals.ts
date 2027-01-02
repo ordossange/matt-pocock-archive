@@ -4,13 +4,15 @@ import { Effect } from "effect";
 import type { Refusal } from "../../../http/index.ts";
 import { ReleaseRegistry } from "./registry.ts";
 import { RunningVersion } from "../../../http/server.ts";
+import type { ServerText } from "../../../text/server-text.ts";
 import { isNewerVersion } from "../../index.ts";
+import { serverText } from "../../../http/index.ts";
 
 const CONFLICT = 409;
 const UNAVAILABLE = 503;
 
-function notStarted(reason: string): Refusal {
-  return { code: "update_not_started", message: `The update didn't start: ${reason}.`, status: UNAVAILABLE };
+function notStarted(messageText: ServerText): Refusal {
+  return { code: "update_not_started", messageText, status: UNAVAILABLE };
 }
 
 const installedOrRefuse: Effect.Effect<void, Refusal> = Effect.flatMap(Effect.orDie(boardInstalled), (installed) => {
@@ -19,9 +21,7 @@ const installedOrRefuse: Effect.Effect<void, Refusal> = Effect.flatMap(Effect.or
   }
   return Effect.fail<Refusal>({
     code: "board_not_installed",
-    message:
-      "This board wasn't installed with cookout board install, so it can't update itself. Update it the way you " +
-      "installed it, then restart it.",
+    messageText: serverText("server.releases.notInstalled"),
     status: CONFLICT,
   });
 });
@@ -35,7 +35,7 @@ const newerOrRefuse: Effect.Effect<BoardUpdateResponse, Refusal, ReleaseRegistry
     if (!isNewerVersion({ candidate: version, current: running })) {
       return yield* Effect.fail<Refusal>({
         code: "up_to_date",
-        message: `The board runs ${running}, and the ${track} track names no newer version.`,
+        messageText: serverText("server.releases.upToDate", { running, track }),
         status: CONFLICT,
       });
     }

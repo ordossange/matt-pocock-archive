@@ -1,38 +1,44 @@
-import { ItemRow, Muted } from "../../design-system/content.tsx";
-import { postgresBackupWarning, updateAvailableText, updateFailedText } from "../../releases/index.ts";
+import { Alert, ItemRow, Muted } from "../../design-system/content.tsx";
+import type { Refusal, UpdateAlert } from "../../sdk/index.ts";
 import type { ReactNode } from "react";
-import type { UpdateAlert } from "../../sdk/index.ts";
 import { UpdateAlertButtons } from "./update-alert-buttons.tsx";
+import { textOf } from "../../text/index.ts";
 import { useTimeAgo } from "./use-time-ago.ts";
-
-const TEXT = { update: "Update with " } as const;
 
 interface UpdateAlertRowProps {
   readonly alert: UpdateAlert;
   readonly onUpdate: (() => void) | undefined;
+  readonly refusal: Refusal | null;
   readonly children?: ReactNode;
 }
 
 function lineOf({ update }: UpdateAlert): string {
-  const failed = update.failed ?? null;
-  if (failed === null) {
-    return updateAvailableText(update);
+  const { failed, running, version } = update;
+  if (failed === "migrated") {
+    return textOf("updateAlert.migrated", { version });
   }
-  return updateFailedText({ ...update, failed });
+  if (failed === "rolled back") {
+    return textOf("updateAlert.rolledBack", { running, version });
+  }
+  return textOf("updateAlert.available", { running, version });
 }
 
 export function UpdateAlertRow(props: UpdateAlertRowProps): ReactNode {
+  const { refusal } = props;
   const { update } = props.alert;
   const raised = useTimeAgo(props.alert.raisedAt);
   return (
     <ItemRow>
       <span className="text-sm">{lineOf(props.alert)}</span>
-      {update.database === "postgres" && <Muted>{postgresBackupWarning}</Muted>}
+      {update.database === "postgres" && <Muted>{textOf("updateAlert.postgresBackup")}</Muted>}
       <Muted>{raised}</Muted>
-      {!update.inPlace && <Muted>{`${TEXT.update}${update.command}`}</Muted>}
+      {!update.inPlace && <Muted>{textOf("updateAlertRow.update", { command: update.command })}</Muted>}
       <UpdateAlertButtons onUpdate={props.onUpdate} update={update}>
         {props.children}
       </UpdateAlertButtons>
+      {refusal !== null && (
+        <Alert>{textOf("updateAlertRow.couldntUpdate", { code: refusal.code, message: refusal.message })}</Alert>
+      )}
     </ItemRow>
   );
 }
